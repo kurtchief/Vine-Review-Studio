@@ -1,0 +1,18 @@
+<Window x:Class="VineReviewStudio.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Vine Review Studio" Width="1200" Height="850" Background="#F3F5F8">
+<Grid Margin="20"><Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<DockPanel Margin="0,0,20,0"><TextBlock DockPanel.Dock="Top" Text="Vine Review Studio" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/><Button DockPanel.Dock="Top" Content="Add product" Click="Add" Padding="8"/><Button DockPanel.Dock="Top" Content="Open Vine orders" Click="OpenVine" Padding="8"/><ListBox x:Name="Orders" DisplayMemberPath="Title" SelectionChanged="SelectOrder"/></DockPanel>
+<ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"><StackPanel>
+<TextBlock Text="Product workspace" FontSize="26" FontWeight="Bold"/>
+<TextBlock Text="Product title"/><TextBox x:Name="ProductTitle"/>
+<TextBlock Text="ASIN"/><TextBox x:Name="Asin"/>
+<TextBlock Text="Listing details / specifications"/><TextBox x:Name="Details" AcceptsReturn="True" Height="100" TextWrapping="Wrap"/>
+<TextBlock Text="Your firsthand observations"/><TextBox x:Name="Notes" AcceptsReturn="True" Height="100" TextWrapping="Wrap"/>
+<TextBlock Text="Rating (1–5)"/><TextBox x:Name="Rating" Text="4"/>
+<WrapPanel Margin="0,10"><Button Content="Import and clean photos" Click="ImportPhotos" Padding="10"/><Button Content="Open Google Photos" Click="OpenPhotos" Padding="10"/><Button Content="Open photo folder" Click="OpenFolder" Padding="10"/></WrapPanel>
+<ListBox x:Name="Photos" Height="90"/>
+<TextBlock Text="OpenAI-compatible local endpoint"/><TextBox x:Name="Endpoint" Text="http://localhost:11434/v1/"/>
+<TextBlock Text="Model"/><TextBox x:Name="ModelName" Text="llama3.2"/>
+<WrapPanel Margin="0,10"><Button Content="Generate review" Click="Generate" Padding="10"/><Button Content="Save draft" Click="Save" Padding="10"/><Button Content="Copy review" Click="Copy" Padding="10"/><Button Content="Open Amazon review" Click="OpenReview" Padding="10"/></WrapPanel>
+<TextBlock Text="Review draft" FontWeight="Bold"/><TextBox x:Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" Height="220"/>
+<TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,10"/>
+</StackPanel></ScrollViewer></Grid></Window>
