@@ -61,3 +61,6 @@ Install .NET 10 SDK, Inno Setup 6 and (for signing) Windows SDK SignTool. Run fr
 .\scripts\Build-Installer.ps1 -Version 0.1.0 -CertificateThumbprint YOUR_THUMBPRINT
 ```
 Installer and SHA-256 checksum are written to dist. WebView2 Evergreen Runtime must be installed separately if absent. Publish the installer and checksum as GitHub release assets with tag v0.1.0. Settings > Check for updates checks public GitHub releases and opens the official release page with user confirmation. Automatic download/install and private repository authentication are not implemented. No signing certificate or release assets have been supplied. No Windows build or live integration acceptance test has been performed in this pass.
+
+## Version 0.1.1 security stabilization
+AngleSharp 1.8.2 and native SQLitePCLRaw.lib.e_sqlite3 3.53.3 replace vulnerable dependencies. The native library is directly pinned until upstream dependencies resolve a safe version. CI audits all NuGet dependencies and treats NU1900–NU1905 as errors. Checkout v6, setup-dotnet v5 and upload-artifact v6 use modern action runtimes. Verify the new Windows workflow, SQLite persistence and offline HTML parsing before using real account data. Build the installer using -Version 0.1.1. No runtime verification or signed release yet.
