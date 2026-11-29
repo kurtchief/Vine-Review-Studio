@@ -1,26 +1,40 @@
 # Vine Review Studio
 
-Windows desktop application for organizing product reviews, photos and firsthand observations with local AI assistance.
+C# .NET 10 WPF desktop application for managing Vine products, photos and review drafts. AI is optional.
 
 ## Build
-Install .NET 10 SDK on Windows:
 ```powershell
 dotnet publish VineReviewStudio.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
-GitHub Actions also publishes a Windows x64 artifact.
+GitHub Actions publishes a Windows x64 artifact.
 
-## Current functionality
-- SQLite storage in %LOCALAPPDATA%/VineReviewStudio/vine.db, with one-time transactional migration from orders.json.
-- Manual product entry and user-provided JSON import. Example:
+## Google Photos setup
+1. Open https://console.cloud.google.com/ and create or select a project.
+2. Enable the Google Photos Picker API.
+3. Configure the OAuth consent screen. For an external app in testing, add your Google account as a test user.
+4. Create an OAuth client of type Desktop app and download its JSON configuration. Keep it local; do not commit it.
+5. Select a product in the application, open Photos, click Import from Google Photos and select the downloaded JSON.
+6. Complete browser authorization and select photos in the Picker.
+
+The app uses a loopback redirect, PKCE and state validation. Access tokens are held in memory for the import session. The app does not enumerate the entire Google Photos library. Videos are skipped; unsupported image codecs can fail. The current UI requests the OAuth configuration each import.
+
+## Amazon workflow
+Open Vine orders in your browser. Copy product titles and Amazon product URLs as plain text, one product per line, for example:
+```text
+Example product https://www.amazon.com/dp/B000000001
+```
+Click Import Amazon clipboard and confirm. Existing ASINs are skipped. To add listing details, open a product listing, copy the relevant text and click Paste listing details. This is a manual, user-controlled workflow, not automatic Vine order sync or listing retrieval.
+
+Alternatively import an application-specific JSON array:
 ```json
 [{"asin":"B000000001","title":"Example product","details":"Listing specifications"}]
 ```
-- Local OpenAI-compatible chat/completions endpoint for listing summaries and review drafts.
-- Photo import, original preservation, exact duplicate detection, JPEG export, EXIF orientation correction, resizing and conservative exposure correction.
-- Browser links to Vine, Google Photos and Amazon review pages.
 
-## Limitations
-Direct Amazon order synchronization and Google Photos Picker OAuth are not implemented. JSON is an application-specific import format, not a native Amazon export. Product summaries are not persisted yet. AI endpoint authentication, advanced photo editing and installer remain pending. Review submission is manual. Verify all generated text against firsthand experience.
+## Local storage and offline features
+SQLite database at %LOCALAPPDATA%/VineReviewStudio/vine.db. Legacy orders.json is migrated once. Original and processed photos are stored in product GUID folders. Search, filters, review status, manual drafts, CSV exports, backups, photo comparison and light/dark themes work without AI. Preferences are stored separately. Backup restoration is manual.
 
-## Testing
-Windows build and runtime validation are required before release. Back up the entire local data folder before testing migration.
+## Optional AI
+Configure an OpenAI-compatible endpoint and model in Settings. Review drafts and listing summaries require a reachable server. Summaries are not persisted yet. Review submission is manual; verify all generated content.
+
+## Validation
+Windows compilation, runtime testing, Google OAuth end-to-end testing and Amazon import acceptance testing are required before release. Direct Amazon Vine synchronization, automatic listing retrieval, advanced photo editing and installer remain pending.
