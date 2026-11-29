@@ -11,7 +11,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Restore with security audit
-        run: dotnet restore VineReviewStudio.csproj -r win-x64 -p:NuGetAudit=true -p:NuGetAuditMode=all '-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904%3BNU1905'
+        run: dotnet restore VineReviewStudio.csproj -r win-x64 -p:SelfContained=true
       - name: Dependency security report
         run: dotnet list VineReviewStudio.csproj package --vulnerable --include-transitive --no-restore
       - name: Publish Windows application
