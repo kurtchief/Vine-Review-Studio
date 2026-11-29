@@ -1,0 +1,15 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using AngleSharp.Html.Parser;
+namespace VineReviewStudio;
+public sealed record AmazonParserSettings(string RowSelector="tr,[role=row],.vvp-orders-table--row,.vvp-reviews-table--row",string TitleSelector="#productTitle"){
+ public static AmazonParserSettings Load(string root){var path=Path.Combine(root,"amazon-parser.json");return File.Exists(path)?JsonSerializer.Deserialize<AmazonParserSettings>(File.ReadAllText(path))??new():new();}
+ public void Save(string root){var doc=new HtmlParser().ParseDocument("<html></html>");doc.QuerySelectorAll(RowSelector);doc.QuerySelectorAll(TitleSelector);File.WriteAllText(Path.Combine(root,"amazon-parser.json"),JsonSerializer.Serialize(this));}
+ public static async Task<List<AmazonPageItem>> ParseHtml(string path,AmazonParserSettings settings,int mode){
+ if(new FileInfo(path).Length>30*1024*1024)throw new InvalidDataException("HTML exceeds 30 MB.");var doc=await new HtmlParser().ParseDocumentAsync(await File.ReadAllTextAsync(path));var result=new List<AmazonPageItem>();
+ string Asin(string value)=>Regex.Match(value,@"/(?:dp|gp/product)/([A-Za-z0-9]{10})(?![A-Za-z0-9])").Groups[1].Value.ToUpperInvariant();
+ if(mode==3){var title=doc.QuerySelector(settings.TitleSelector)?.TextContent.Trim();var canonical=doc.QuerySelector("link[rel=canonical]")?.GetAttribute("href")??"";var asin=Asin(canonical);if(asin.Length==0)asin=doc.QuerySelector("#ASIN")?.GetAttribute("value")??"";if(Regex.IsMatch(asin,"^[A-Za-z0-9]{10}$")&&!string.IsNullOrWhiteSpace(title))result.Add(new AmazonPageItem{Asin=asin,Title=title,Details=string.Join("\n\n",new[]{"#feature-bullets","#productDescription","#productDetails_techSpec_section_1","#productDetails_detailBullets_sections1"}.Select(s=>doc.QuerySelector(s)?.TextContent.Trim()).Where(s=>!string.IsNullOrWhiteSpace(s))),ImageUrl=doc.QuerySelector("#landingImage")?.GetAttribute("src")??""});return result;}
+ foreach(var row in doc.QuerySelectorAll(settings.RowSelector)){var link=row.QuerySelectorAll("a[href]").FirstOrDefault(a=>Asin(a.GetAttribute("href")??"").Length>0);if(link is null)continue;var title=link.TextContent.Trim();if(title.Length==0)title=link.QuerySelector("img")?.GetAttribute("alt")??"";if(title.Length==0)continue;var evidence=Regex.Replace(row.TextContent,@"\s+"," ").Trim();result.Add(new AmazonPageItem{Asin=Asin(link.GetAttribute("href")??""),Title=title,Evidence=evidence,AmazonOrderId=Regex.Match(evidence,@"\b\d{3}-\d{7}-\d{7}\b").Value,OrderDate=Regex.Match(evidence,@"\b[A-Za-z]{3,9} \d{1,2},? \d{4}\b").Value,Etv=Regex.Match(evidence,@"(?:ETV|estimated tax(?:able)? value)\s*:?\s*\$([\d,]+\.\d{2})",RegexOptions.IgnoreCase).Groups[1].Value.Replace(",",""),ImageUrl=row.QuerySelector("img")?.GetAttribute("src")??""});}return result;
+ }
+}
