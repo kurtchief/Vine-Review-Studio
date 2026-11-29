@@ -10,7 +10,7 @@ public sealed class OrderStore {
  using var c=Open();using var t=c.BeginTransaction();using var cmd=c.CreateCommand();cmd.Transaction=t;
  cmd.CommandText="CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY,title TEXT NOT NULL,asin TEXT NOT NULL,details TEXT NOT NULL,notes TEXT NOT NULL,rating TEXT NOT NULL,draft TEXT NOT NULL); CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);";cmd.ExecuteNonQuery();
  cmd.CommandText="PRAGMA table_info(orders)";bool hasStatus=false;using(var columns=cmd.ExecuteReader()){while(columns.Read())if(columns.GetString(1)=="status")hasStatus=true;}if(!hasStatus){cmd.CommandText="ALTER TABLE orders ADD COLUMN status TEXT NOT NULL DEFAULT 'Awaiting review'";cmd.ExecuteNonQuery();}
- foreach(var name in new[]{"order_date","etv","amazon_order_id","image_url"}){cmd.CommandText="PRAGMA table_info(orders)";bool found=false;using(var reader=cmd.ExecuteReader()){while(reader.Read())if(reader.GetString(1)==name)found=true;}if(!found){cmd.CommandText="ALTER TABLE orders ADD COLUMN "+name+" TEXT NOT NULL DEFAULT ''";cmd.ExecuteNonQuery();}}
+ foreach(var name in new[]{"order_date","etv","amazon_order_id","image_url"}){cmd.CommandText="PRAGMA table_info(orders)";bool found=false;using(var schemaReader=cmd.ExecuteReader()){while(schemaReader.Read())if(schemaReader.GetString(1)==name)found=true;}if(!found){cmd.CommandText="ALTER TABLE orders ADD COLUMN "+name+" TEXT NOT NULL DEFAULT ''";cmd.ExecuteNonQuery();}}
  cmd.CommandText="SELECT COUNT(*) FROM metadata WHERE key='legacy_import_v1'";
  if(Convert.ToInt64(cmd.ExecuteScalar())==0){
  var legacy=Path.Combine(root,"orders.json");
