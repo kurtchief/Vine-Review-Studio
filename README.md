@@ -49,3 +49,15 @@ Windows compilation, runtime testing, Google OAuth end-to-end testing and Amazon
 
 ## Manual Amazon browser workspace
 Click Amazon import workspace, sign in normally, and navigate to Orders, Awaiting review, Reviewed or a selected product. Click Preview current page import, verify or edit extracted fields, select rows and confirm. The embedded Edge WebView2 profile is local and persistent; Clear browser session removes its browsing data. No automatic navigation, pagination or background extraction is performed. Reviewed defaults to Submitted, not Approved. Order date and ETV can be entered in the preview; automatic extraction of these fields and product images is not implemented. Selectors are provisional until tested with actual authenticated pages. WebView2 Evergreen Runtime is required. User-triggered extraction remains subject to Amazon terms.
+
+## Pre-build release 0.1.0
+Saved HTML import uses AngleSharp without executing scripts. Parser settings customize row and product title CSS selectors. Writing preferences are saved locally and guide optional AI tone. Secondary windows have basic shared dark styling. Thumbnail caching is explicitly initiated. Backup restoration stages and checks the database, retains a recovery directory and closes the application. Test restoration on a disposable library first.
+
+### Installer and signing
+Install .NET 10 SDK, Inno Setup 6 and (for signing) Windows SDK SignTool. Run from PowerShell:
+```powershell
+.\scripts\Build-Installer.ps1 -Version 0.1.0
+# Optional signing using an installed certificate:
+.\scripts\Build-Installer.ps1 -Version 0.1.0 -CertificateThumbprint YOUR_THUMBPRINT
+```
+Installer and SHA-256 checksum are written to dist. WebView2 Evergreen Runtime must be installed separately if absent. Publish the installer and checksum as GitHub release assets with tag v0.1.0. Settings > Check for updates checks public GitHub releases and opens the official release page with user confirmation. Automatic download/install and private repository authentication are not implemented. No signing certificate or release assets have been supplied. No Windows build or live integration acceptance test has been performed in this pass.
