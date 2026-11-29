@@ -30,6 +30,14 @@ Alternatively import an application-specific JSON array:
 [{"asin":"B000000001","title":"Example product","details":"Listing specifications"}]
 ```
 
+## Order history CSV
+Request your own data from Amazon or use a locally prepared CSV. In the library choose Import order CSV, select only Vine rows, and confirm. The importer recognizes ASIN, Product Name (or Title), Order Date, Order ID and Estimated Tax Value (or ETV). Example:
+```csv
+ASIN,Product Name,Order Date,Order ID,ETV
+B000000001,Example product,2026-11-01,example-order,12.99
+```
+Actual Amazon export schemas vary; this format has not yet been verified against a real Vine export. Unknown dates and ETV remain blank. Existing records are reconciled by ASIN and order ID; ambiguous matches are skipped. No automatic website scraping, credential collection, ordering or review submission is performed. Direct synchronization requires a supported authorized access mechanism.
+
 ## Local storage and offline features
 SQLite database at %LOCALAPPDATA%/VineReviewStudio/vine.db. Legacy orders.json is migrated once. Original and processed photos are stored in product GUID folders. Search, filters, review status, manual drafts, CSV exports, backups, photo comparison and light/dark themes work without AI. Preferences are stored separately. Backup restoration is manual.
 
