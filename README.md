@@ -46,3 +46,6 @@ Configure an OpenAI-compatible endpoint and model in Settings. Review drafts and
 
 ## Validation
 Windows compilation, runtime testing, Google OAuth end-to-end testing and Amazon import acceptance testing are required before release. Direct Amazon Vine synchronization, automatic listing retrieval, advanced photo editing and installer remain pending.
+
+## Manual Amazon browser workspace
+Click Amazon import workspace, sign in normally, and navigate to Orders, Awaiting review, Reviewed or a selected product. Click Preview current page import, verify or edit extracted fields, select rows and confirm. The embedded Edge WebView2 profile is local and persistent; Clear browser session removes its browsing data. No automatic navigation, pagination or background extraction is performed. Reviewed defaults to Submitted, not Approved. Order date and ETV can be entered in the preview; automatic extraction of these fields and product images is not implemented. Selectors are provisional until tested with actual authenticated pages. WebView2 Evergreen Runtime is required. User-triggered extraction remains subject to Amazon terms.
