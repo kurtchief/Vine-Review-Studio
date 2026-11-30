@@ -12,7 +12,10 @@ public sealed class GooglePhotoPicker {
  const string Api="https://photospicker.googleapis.com/v1/";
  static string B64(byte[] b)=>Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');
  static void Browse(string url)=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
- public async Task ImportAsync(string clientFile,Action<byte[],string> accept,Action<string> progress,CancellationToken ct){
+ string? accessToken; DateTimeOffset expires;
+ public bool Connected=>!string.IsNullOrEmpty(accessToken)&&expires>DateTimeOffset.UtcNow.AddMinutes(2);
+ public void Disconnect(){accessToken=null;expires=default;}
+ public async Task ConnectAsync(string clientFile,CancellationToken ct){
  using var config=JsonDocument.Parse(File.ReadAllText(clientFile));var installed=config.RootElement.GetProperty("installed");
  var client=installed.GetProperty("client_id").GetString()!;var secret=installed.GetProperty("client_secret").GetString()!;
  var verifier=B64(RandomNumberGenerator.GetBytes(48));var state=B64(RandomNumberGenerator.GetBytes(32));
@@ -23,7 +26,11 @@ public sealed class GooglePhotoPicker {
  var callback=await listener.GetContextAsync().WaitAsync(ct);var code=callback.Request.QueryString["code"];var valid=callback.Request.QueryString["state"]==state&&!string.IsNullOrEmpty(code);
  var body=Encoding.UTF8.GetBytes(valid?"Authorization received. Return to Vine Review Studio.":"Authorization failed.");callback.Response.StatusCode=valid?200:400;await callback.Response.OutputStream.WriteAsync(body,ct);callback.Response.Close();listener.Stop();if(!valid)throw new InvalidOperationException("Google authorization failed or was cancelled.");
  using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(2)};
- using var tokenResponse=await http.PostAsync("https://oauth2.googleapis.com/token",new FormUrlEncodedContent(new Dictionary<string,string>{{"client_id",client},{"client_secret",secret},{"code",code!},{"code_verifier",verifier},{"redirect_uri",redirect},{"grant_type","authorization_code"}}),ct);tokenResponse.EnsureSuccessStatusCode();using var token=JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync(ct));http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",token.RootElement.GetProperty("access_token").GetString());
+ using var tokenResponse=await http.PostAsync("https://oauth2.googleapis.com/token",new FormUrlEncodedContent(new Dictionary<string,string>{{"client_id",client},{"client_secret",secret},{"code",code!},{"code_verifier",verifier},{"redirect_uri",redirect},{"grant_type","authorization_code"}}),ct);tokenResponse.EnsureSuccessStatusCode();using var token=JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync(ct));accessToken=token.RootElement.GetProperty("access_token").GetString();expires=DateTimeOffset.UtcNow.AddSeconds(token.RootElement.TryGetProperty("expires_in",out var seconds)?seconds.GetInt32():3600);
+ }
+ public async Task ImportAsync(string clientFile,Action<byte[],string> accept,Action<string> progress,CancellationToken ct){
+ if(!Connected){progress("Sign in with Google in your browser.");await ConnectAsync(clientFile,ct);}
+ using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(2)};http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",accessToken);
  async Task<JsonDocument> Read(string url){using var response=await http.GetAsync(url,ct);response.EnsureSuccessStatusCode();return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));}
  using var created=await http.PostAsJsonAsync(Api+"sessions",new {},ct);created.EnsureSuccessStatusCode();using var session=JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));var id=session.RootElement.GetProperty("id").GetString()!;var picker=session.RootElement.GetProperty("pickerUri").GetString()!;
  try{
