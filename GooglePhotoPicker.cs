@@ -39,6 +39,7 @@ public sealed class GooglePhotoPicker {
  }
  public async Task EnsureConnectedAsync(string clientFile,CancellationToken ct){if(!await RefreshAsync(clientFile,ct))await ConnectAsync(clientFile,ct);}
  public async Task ImportAsync(string clientFile,Action<byte[],string> accept,Action<string> progress,CancellationToken ct){
+ string Q(string v)=>Uri.EscapeDataString(v);
  if(!await RefreshAsync(clientFile,ct)){progress("Sign in with Google in your browser.");await ConnectAsync(clientFile,ct);}
  using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(2)};http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",accessToken);
  async Task<JsonDocument> Read(string url){using var response=await http.GetAsync(url,ct);response.EnsureSuccessStatusCode();return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));}
