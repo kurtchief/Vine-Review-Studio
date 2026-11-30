@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.Wpf;
 namespace VineReviewStudio;
 public sealed class ListingQueue:Window {
  readonly WebView2 browser=new();
- readonly ListBox list=new(){MinWidth=250,DisplayMemberPath="Title",SelectionMode=SelectionMode.Extended};
+ readonly ListBox list=new(){MinWidth=250,SelectionMode=SelectionMode.Extended};
  readonly TextBlock info=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8)};
  readonly Button open=new(){Content="Open next selected listing",Padding=new Thickness(10),IsEnabled=false};
  readonly Button import=new(){Content="Import current listing and continue",Padding=new Thickness(10),IsEnabled=false};
