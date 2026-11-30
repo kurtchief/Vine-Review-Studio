@@ -38,21 +38,26 @@ public sealed class GooglePhotoPicker {
  using var tokenResponse=await http.PostAsync("https://oauth2.googleapis.com/token",new FormUrlEncodedContent(new Dictionary<string,string>{{"client_id",client},{"client_secret",secret},{"code",code!},{"code_verifier",verifier},{"redirect_uri",redirect},{"grant_type","authorization_code"}}),ct);tokenResponse.EnsureSuccessStatusCode();using var token=JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync(ct));AcceptToken(token.RootElement,client);
  }
  public async Task EnsureConnectedAsync(string clientFile,CancellationToken ct){if(!await RefreshAsync(clientFile,ct))await ConnectAsync(clientFile,ct);}
- public async Task ImportAsync(string clientFile,Action<byte[],string> accept,Action<string> progress,CancellationToken ct){
+ sealed record ImportState(string Session,string Picker,string Client,HashSet<string> Done);
+ public async Task ImportAsync(string clientFile,Action<byte[],string> accept,Action<string> progress,CancellationToken ct,string scope="library"){
  string Q(string v)=>Uri.EscapeDataString(v);
- if(!await RefreshAsync(clientFile,ct)){progress("Sign in with Google in your browser.");await ConnectAsync(clientFile,ct);}
- using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(2)};http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",accessToken);
- async Task<JsonDocument> Read(string url){using var response=await http.GetAsync(url,ct);response.EnsureSuccessStatusCode();return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));}
- using var created=await http.PostAsJsonAsync(Api+"sessions",new {},ct);created.EnsureSuccessStatusCode();using var session=JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));var id=session.RootElement.GetProperty("id").GetString()!;var picker=session.RootElement.GetProperty("pickerUri").GetString()!;
+ await EnsureConnectedAsync(clientFile,ct);
+ var queuePath=Path.Combine(Path.GetDirectoryName(tokenPath)!,"google-import-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scope)))+".bin");
+ ImportState? state=null;
+ if(File.Exists(queuePath)){state=JsonSerializer.Deserialize<ImportState>(ProtectedData.Unprotect(File.ReadAllBytes(queuePath),null,DataProtectionScope.CurrentUser));if(state?.Client!=clientId)throw new InvalidOperationException("Pending import belongs to a different OAuth client.");}
+ void Save(){File.WriteAllBytes(queuePath+".tmp",ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(state),null,DataProtectionScope.CurrentUser));File.Move(queuePath+".tmp",queuePath,true);}
+ using var http=new HttpClient{Timeout=TimeSpan.FromMinutes(2)};
+ async Task Authorize(){await EnsureConnectedAsync(clientFile,ct);http.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue("Bearer",accessToken);}
+ async Task<JsonDocument> Read(string url){await Authorize();using var response=await http.GetAsync(url,ct);if(response.StatusCode==HttpStatusCode.NotFound||response.StatusCode==HttpStatusCode.Gone){File.Delete(queuePath);throw new InvalidOperationException("Google selection session expired. Select the photos again; existing imports will be deduplicated.");}response.EnsureSuccessStatusCode();return JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));}
+ if(state==null){await Authorize();using var created=await http.PostAsJsonAsync(Api+"sessions",new {},ct);created.EnsureSuccessStatusCode();using var session=JsonDocument.Parse(await created.Content.ReadAsStringAsync(ct));state=new ImportState(session.RootElement.GetProperty("id").GetString()!,session.RootElement.GetProperty("pickerUri").GetString()!,clientId!,new());Save();Browse(state.Picker);}
+ else progress($"Resuming previous selection; {state.Done.Count} already imported.");
  try{
- Browse(picker);progress("Select photos in Google Photos, then click Done.");
- while(true){using var poll=await Read(Api+"sessions/"+Q(id));if(poll.RootElement.TryGetProperty("mediaItemsSet",out var ready)&&ready.GetBoolean())break;double seconds=5;if(poll.RootElement.TryGetProperty("pollingConfig",out var pc)&&pc.TryGetProperty("pollInterval",out var interval)&&double.TryParse(interval.GetString()?.TrimEnd('s'),System.Globalization.CultureInfo.InvariantCulture,out var n))seconds=Math.Max(1,n);await Task.Delay(TimeSpan.FromSeconds(seconds),ct);}
- string? page=null;int count=0,failed=0;
- do{using var items=await Read(Api+"mediaItems?sessionId="+Q(id)+(page is null?"":"&pageToken="+Q(page)));if(items.RootElement.TryGetProperty("mediaItems",out var media))foreach(var item in media.EnumerateArray()){
- if(item.GetProperty("type").GetString()!="PHOTO")continue;var file=item.GetProperty("mediaFile");var url=file.GetProperty("baseUrl").GetString()!;var uri=new Uri(url);if(uri.Scheme!="https"||!(uri.Host=="googleusercontent.com"||uri.Host.EndsWith(".googleusercontent.com",StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Unexpected Google media host.");
- try{var bytes=await http.GetByteArrayAsync(url+"=d",ct);accept(bytes,file.GetProperty("filename").GetString()??"photo.jpg");count++;}catch(Exception) when(!ct.IsCancellationRequested){failed++;}progress($"Processed {count} photos; {failed} failed.");}
- page=items.RootElement.TryGetProperty("nextPageToken",out var next)?next.GetString():null;}while(!string.IsNullOrEmpty(page));
- progress($"Google Photos import finished: {count} processed, {failed} failed.");
- }finally{try{using var deleted=await http.DeleteAsync(Api+"sessions/"+Q(id),CancellationToken.None);}catch(HttpRequestException){}catch(TaskCanceledException){}}
+ while(true){using var poll=await Read(Api+"sessions/"+Q(state.Session));if(poll.RootElement.TryGetProperty("mediaItemsSet",out var ready)&&ready.GetBoolean())break;progress("Select photos in Google Photos, then click Done.");await Task.Delay(TimeSpan.FromSeconds(5),ct);}
+ var all=new List<(string Id,string Url,string Name)>();string? page=null;
+ do{using var items=await Read(Api+"mediaItems?sessionId="+Q(state.Session)+(page is null?"":"&pageToken="+Q(page)));if(items.RootElement.TryGetProperty("mediaItems",out var media))foreach(var item in media.EnumerateArray()){if(item.GetProperty("type").GetString()!="PHOTO")continue;var file=item.GetProperty("mediaFile");var url=file.GetProperty("baseUrl").GetString()!;var uri=new Uri(url);if(uri.Scheme!="https"||!(uri.Host=="googleusercontent.com"||uri.Host.EndsWith(".googleusercontent.com",StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Unexpected Google media host.");all.Add((item.GetProperty("id").GetString()!,url,file.GetProperty("filename").GetString()??"photo.jpg"));}page=items.RootElement.TryGetProperty("nextPageToken",out var next)?next.GetString():null;}while(!string.IsNullOrEmpty(page));
+ int failed=0;foreach(var item in all){ct.ThrowIfCancellationRequested();if(state.Done.Contains(item.Id))continue;bool success=false;for(int attempt=0;attempt<3;attempt++){try{await Authorize();var bytes=await http.GetByteArrayAsync(item.Url+"=d",ct);accept(bytes,item.Name);state.Done.Add(item.Id);Save();success=true;break;}catch(Exception) when(!ct.IsCancellationRequested){if(attempt<2)await Task.Delay(TimeSpan.FromSeconds(2*(attempt+1)),ct);}}if(!success)failed++;progress($"Imported {state.Done.Count} of {all.Count}; {failed} failed. {item.Name}");}
+ if(failed>0){progress($"Imported {state.Done.Count} of {all.Count}. Click Import Google Photos again to retry {failed} failed photos.");return;}
+ File.Delete(queuePath);try{using var deleted=await http.DeleteAsync(Api+"sessions/"+Q(state.Session),ct);}catch(HttpRequestException){}catch(OperationCanceledException){}progress($"Google Photos import complete: {state.Done.Count} photos.");
+ }catch(OperationCanceledException){progress($"Import paused after {state.Done.Count} photos. Click Import Google Photos again to resume.");}
  }
 }
