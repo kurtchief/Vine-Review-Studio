@@ -21,7 +21,7 @@ public sealed class OrderStore {
  using var reader=cmd.ExecuteReader();var list=new List<Order>();while(reader.Read())list.Add(new Order{Id=Guid.Parse(reader.GetString(0)),Title=reader.GetString(1),Asin=reader.GetString(2),Details=reader.GetString(3),Notes=reader.GetString(4),Rating=reader.GetString(5),Draft=reader.GetString(6),ReviewStatus=reader.GetString(7),OrderDate=reader.GetString(8),Etv=reader.GetString(9),AmazonOrderId=reader.GetString(10),ImageUrl=reader.GetString(11)});return list;
  }
  public void Delete(Guid id){using var c=Open();using var cmd=c.CreateCommand();cmd.CommandText="DELETE FROM orders WHERE id=$id";cmd.Parameters.AddWithValue("$id",id.ToString());cmd.ExecuteNonQuery();}
- public void Backup(string destination){using var source=Open();using var target=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=destination}.ToString());target.Open();source.BackupDatabase(target);}
+ public void Backup(string destination){using var source=Open();using var target=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=destination,Pooling=false}.ToString());target.Open();source.BackupDatabase(target);using var cmd=target.CreateCommand();cmd.CommandText="PRAGMA integrity_check";if((string?)cmd.ExecuteScalar()!="ok")throw new InvalidDataException("Backup database integrity check failed.");}
  public void Save(IEnumerable<Order> orders){using var c=Open();using var t=c.BeginTransaction();foreach(var order in orders)Write(c,t,order,false);t.Commit();}
  static void Write(SqliteConnection c,SqliteTransaction t,Order o,bool migration){
  using var cmd=c.CreateCommand();cmd.Transaction=t;
