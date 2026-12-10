@@ -114,6 +114,45 @@ public sealed class SmartMatchingTests
     }
 
     [Fact]
+    public void DirectML_initialization_failure_uses_cpu_and_reports_fallback()
+    {
+        var cpuCreated = false;
+        var selected = SmartOnnx.CreateSession(true,
+            () => throw new DllNotFoundException("synthetic provider unavailable"),
+            () => { cpuCreated = true; return "cpu-session"; });
+
+        Assert.True(cpuCreated);
+        Assert.Equal("cpu-session", selected.Session);
+        Assert.Equal("CPU", selected.Provider);
+        Assert.Contains("CPU fallback", selected.Notice);
+    }
+
+    [Fact]
+    public void DirectML_session_is_used_when_provider_initializes()
+    {
+        var cpuCreated = false;
+        var selected = SmartOnnx.CreateSession(true,
+            () => "directml-session",
+            () => { cpuCreated = true; return "cpu-session"; });
+
+        Assert.False(cpuCreated);
+        Assert.Equal("directml-session", selected.Session);
+        Assert.Equal("DirectML", selected.Provider);
+        Assert.Null(selected.Notice);
+    }
+
+    [Fact]
+    public void Non_provider_model_errors_do_not_trigger_cpu_fallback()
+    {
+        var cpuCreated = false;
+        Assert.Throws<InvalidDataException>(() => SmartOnnx.CreateSession(true,
+            () => throw new InvalidDataException("synthetic invalid model"),
+            () => { cpuCreated = true; return "cpu-session"; }));
+
+        Assert.False(cpuCreated);
+    }
+
+    [Fact]
     public void Nearby_group_requires_known_capture_times_shared_suggestion_and_visual_similarity()
     {
         TestSupport.OnSta(() =>

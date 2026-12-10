@@ -5,7 +5,7 @@ Baseline inspected: v0.3.5 at `f05bfd7` on `main`; no reset performed. The earli
 ## Execution status — 2026-12-10
 
 - M0 test infrastructure commit: `43e27187e187c8ca353c30934609129bfa54516a`. Windows Actions run [48651187758](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48651187758) passed tests, vulnerability audit, self-contained publish and uploaded `VineReviewStudio-win-x64` (artifact `16458341564`, SHA-256 `665b65e23311556e0d5325dd8c1cfd476c18afcd782ad41b9e5405e32a85bade`).
-- Current M1–M6 implementation regression run: `dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore --logger "console;verbosity=minimal"` — 39 passed, 0 failed on Windows x64, .NET SDK 10.0.404 / runtime 10.0.16. Fixtures use generated inputs, isolated temporary roots and disposable SQLite databases.
+- Current implementation regression run: `dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore --logger "console;verbosity=minimal"` — 42 passed, 0 failed on Windows x64, .NET SDK 10.0.404 / runtime 10.0.16. Fixtures use generated inputs, isolated temporary roots and disposable SQLite databases.
 - Smart-match synthetic benchmark: 8 generated held-out product-pattern photos; top-1 8/8, top-5 8/8, suggestion coverage 3/8, 66.0 ms total / 8.25 ms per photo. Machine: Windows NT 10.0.26200.0, x64, 14 logical processors; engine: CPU color/spatial/gradient v4. Five of eight cases abstained. This small fixture is not evidence of real-photo accuracy.
 - ONNX Runtime DirectML resolves to 1.24.1. Vulnerability audit, final publish, installer validation, final commits and their Actions/artifact links are appended when complete.
 - No live Vine/Amazon page, Google account, personal library, Ollama model, Tesseract installation, ONNX weight file or DirectML GPU was used. Those runtime checks remain externally blocked and are listed at the end.
@@ -34,7 +34,7 @@ Status: **implemented; automated verified; human visual acceptance pending**.
 
 ## M3 — Matching and engine reliability
 
-Implemented: aspect-preserving feature preprocessing, reduced neutral-background dominance, versioned caches, bounded image size, color/spatial/gradient scoring, distinctive-term ranking, soft EXIF/order-date compatibility, evidence/separation abstention, capture-time visual grouping, indexed references, per-photo failures, bounded Ollama/Tesseract paths and ONNX tensor validation. CPU, DirectML selection and external weights are reported distinctly. SigLIP preprocessing is explicitly unsupported.
+Implemented: aspect-preserving feature preprocessing, reduced neutral-background dominance, versioned caches, bounded image size, color/spatial/gradient scoring, distinctive-term ranking, soft EXIF/order-date compatibility, evidence/separation abstention, capture-time visual grouping, indexed references, per-photo failures, bounded Ollama/Tesseract paths and ONNX tensor validation. CPU, DirectML and CPU fallback are reported distinctly. SigLIP preprocessing is explicitly unsupported.
 
 Verification: deterministic score/date/group/cache/failure tests pass. Synthetic benchmark result and environment are above. It covers only 8 generated patterns; there is no independent real-photo dataset, external-engine latency, DirectML result or measured real-photo accuracy. Ollama, Tesseract and ONNX inference need local models/hardware.
 

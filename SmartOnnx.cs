@@ -7,10 +7,28 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 namespace VineReviewStudio;
 internal sealed class SmartOnnx:IDisposable {
  readonly InferenceSession session;readonly string fingerprint,input,output;readonly int size;
+ public string Provider {get;}
+ public string? ProviderNotice {get;}
+ internal sealed record SessionChoice<T>(T Session,string Provider,string? Notice);
  public SmartOnnx(string path,bool gpu){
  using(var stream=File.OpenRead(path))fingerprint=Convert.ToHexString(SHA256.HashData(stream));
- using var options=new SessionOptions();if(gpu){options.EnableMemoryPattern=false;options.ExecutionMode=ExecutionMode.ORT_SEQUENTIAL;options.AppendExecutionProvider_DML(0);}
- session=new InferenceSession(path,options);try{if(session.InputMetadata.Count!=1)throw new InvalidDataException("Use a standalone CLIP image encoder with one pixel_values input.");var item=session.InputMetadata.First();input=item.Key;var dims=item.Value.Dimensions;if(item.Value.ElementType!=typeof(float)||dims.Length!=4||dims[1]!=3||dims[2]!=dims[3]||dims[2]<32||dims[2]>1024)throw new InvalidDataException("Expected float NCHW image input with fixed square dimensions.");size=dims[2];output=session.OutputMetadata.ContainsKey("image_embeds")?"image_embeds":session.OutputMetadata.Count==1?session.OutputMetadata.First().Key:throw new InvalidDataException("Expected image_embeds output.");}catch{session.Dispose();throw;}
+ var selected=CreateSession(gpu,
+  ()=>{using var options=new SessionOptions{EnableMemoryPattern=false,ExecutionMode=ExecutionMode.ORT_SEQUENTIAL};options.AppendExecutionProvider_DML(0);return new InferenceSession(path,options);},
+  ()=>new InferenceSession(path));
+ session=selected.Session;Provider=selected.Provider;ProviderNotice=selected.Notice;
+ try{if(session.InputMetadata.Count!=1)throw new InvalidDataException("Use a standalone CLIP image encoder with one pixel_values input.");var item=session.InputMetadata.First();input=item.Key;var dims=item.Value.Dimensions;if(item.Value.ElementType!=typeof(float)||dims.Length!=4||dims[1]!=3||dims[2]!=dims[3]||dims[2]<32||dims[2]>1024)throw new InvalidDataException("Expected float NCHW image input with fixed square dimensions.");size=dims[2];output=session.OutputMetadata.ContainsKey("image_embeds")?"image_embeds":session.OutputMetadata.Count==1?session.OutputMetadata.First().Key:throw new InvalidDataException("Expected image_embeds output.");}catch{session.Dispose();throw;}
+ }
+ internal static SessionChoice<T> CreateSession<T>(bool useDirectMl,Func<T> directMl,Func<T> cpu){
+  if(!useDirectMl)return new SessionChoice<T>(cpu(),"CPU",null);
+  try{return new SessionChoice<T>(directMl(),"DirectML",null);}
+  catch(Exception error)when(IsProviderInitializationFailure(error)){
+   return new SessionChoice<T>(cpu(),"CPU","DirectML unavailable; using CPU fallback. "+error.Message);
+  }
+ }
+ static bool IsProviderInitializationFailure(Exception error){
+  for(Exception? current=error;current is not null;current=current.InnerException)
+   if(current is OnnxRuntimeException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or TypeLoadException)return true;
+  return false;
  }
  public float[] Encode(PhotoLibrary library,byte[] bytes){
  var key="clip-nchw-v2:"+fingerprint+":"+Convert.ToHexString(SHA256.HashData(bytes));var cached=library.MatchCache(key);if(cached!=null&&cached.Length>=4&&cached.Length%4==0){var a=new float[cached.Length/4];Buffer.BlockCopy(cached,0,a,0,cached.Length);if(Valid(a))return a;}

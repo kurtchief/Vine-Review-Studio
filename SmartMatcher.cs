@@ -48,8 +48,8 @@ internal static class SmartMatcher
             : assignmentCounts.GetValueOrDefault(photo.Hash) == 0).ToArray();
         var results = new List<Match>(photos.Length);
         var catalog = SmartScoring.CreateIndex(orders);
-        var engine = !string.IsNullOrWhiteSpace(options.OnnxPath)
-            ? options.UseDirectMl ? "ONNX Runtime with DirectML" : "ONNX Runtime CPU"
+        var engine = encoder is not null
+            ? $"ONNX Runtime {encoder.Provider}{(encoder.ProviderNotice is null ? "" : " — " + encoder.ProviderNotice)}"
             : "CPU color, spatial and gradient features";
         if (options.VisionEnabled) engine += " + local Ollama vision";
         if (!string.IsNullOrWhiteSpace(options.OcrPath)) engine += " + Tesseract OCR";
