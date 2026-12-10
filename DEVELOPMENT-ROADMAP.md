@@ -74,7 +74,18 @@ Status: **implementation complete; verification pending final workflow**.
 
 ## Final verification record
 
-Pending final commit and Windows Actions run.
+Checkpoint recorded on 2026-12-10 at `5a65bc071926521b0959f25c25968cdd0d28275d` (`main`).
+
+- Local Windows x64 restore succeeded: `dotnet restore VineReviewStudio.csproj -r win-x64 -p:SelfContained=true`.
+- Local regression suite: 42 passed, 0 failed on .NET SDK 10.0.404 / runtime 10.0.16. Local full-transitive NuGet vulnerability report: no vulnerable packages.
+- Local self-contained publish succeeded. `publish/VineReviewStudio.exe` reports FileVersion 0.4.0.0, ProductVersion `0.4.0+5a65bc071926521b0959f25c25968cdd0d28275d`, SHA-256 `1D10DFBD581224B5467B26970B185BF99826EC0645531F1070C20815F1BF5D1F`.
+- The M1–M6 push run [48666166326](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666166326) passed all tests, audit and publish. Artifact `16466015008` (`VineReviewStudio-win-x64`) digest: `sha256:2cb3c71331bcecc66659d6d3a22f0555d3a79a867b8ac770ec36bab948314e6b`.
+- The M3 fallback follow-up run [48666930242](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666930242) passed all tests, audit and publish.
+- Final M7 run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) was **in progress** when work paused. Restore, 42-test regression suite, audit and app publish had passed. Its current step was installing Inno Setup; installer compilation, silent install/reinstall/uninstall smoke check and artifact uploads were still pending.
+- Inno Setup is not installed in the local workspace, so no local installer executable was built. The M7 Windows workflow performs that compile and smoke test. Check run 48667735243 before reporting installer completion; if it fails, inspect the build job logs and fix the installer/workflow.
+- The earlier M0 run [48651187758](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48651187758) passed and uploaded the initial M0 app artifact.
+
+Resume instructions and the commit list are in [CURRENT-HANDOFF.md](CURRENT-HANDOFF.md). Do not call the app production-ready until the listed live account, model/hardware and real-photo acceptance checks are completed.
 
 ## Manual acceptance still required
 
