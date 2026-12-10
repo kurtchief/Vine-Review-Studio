@@ -18,7 +18,8 @@ This release completes the current M0–M7 implementation and adds regression co
 
 - Windows synthetic/local regression suite: 42 passed, 0 failed on .NET SDK 10.0.404 / runtime 10.0.16.
 - Synthetic 8-image photo-pattern fixture: top-1 8/8, top-5 8/8, coverage 3/8, 66.0 ms total and 8.25 ms/photo on the recorded Windows x64 machine. This does not represent real-photo accuracy.
-- The final GitHub Actions run, dependency audit, published artifact digest and installer validation are recorded in [DEVELOPMENT-ROADMAP.md](DEVELOPMENT-ROADMAP.md) after completion.
+- Final M7 Windows Actions run [48673007815](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815) passed all 42 regression tests, restore, vulnerability audit, self-contained publish, installer compile, install/reinstall/uninstall smoke test and both artifact uploads. The audit found no vulnerable packages.
+- App artifact `16469056948` digest: `sha256:638355d4b42491bda6c21561f788b56d477ffc35da3c60e2e7ec255fe4ec79c2`. Installer artifact `16468156840` digest: `sha256:b6760c3d9de4adb9ffa24ebb5fc0121cdbc6e1de80a354f6a68b5fbe5db4478e`. The installer executable checksum in its `.sha256` file is `ae89f31ff3d06b7655e3fe0e2ed5e1cfc80c0595aeb93ef1be37a4fadd83b8b0`.
 
 ### Limitations
 

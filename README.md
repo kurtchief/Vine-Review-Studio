@@ -4,7 +4,7 @@ Vine Review Studio is a Windows x64 WPF app for managing Vine products, personal
 
 ## Install and first run
 
-Use the Windows x64 self-contained build from the repository's successful [GitHub Actions build](https://github.com/kurtchief/Vine-Review-Studio/actions). The installer is unsigned; Windows may show the usual publisher warning. WebView2 Evergreen Runtime is required for the Amazon browser workspace. Install it from the [official WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have it.
+Download the Windows x64 app and unsigned installer artifacts from the [verified Windows Actions run](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815). The installer artifact includes its `.sha256` file; the installer is unsigned, so Windows may show the usual publisher warning. WebView2 Evergreen Runtime is required for the Amazon browser workspace. Install it from the [official WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/) if Windows does not already have it.
 
 Your library is kept under `%LOCALAPPDATA%\VineReviewStudio`, separately from the app install folder. On first run, add a product manually or import product JSON, Amazon clipboard text, an order-history CSV, or rows from the user-opened Amazon import workspace. Inspect imported values before saving. Reimports preserve notes, review drafts, summaries and advanced review status; ambiguous order matches are skipped and reported.
 

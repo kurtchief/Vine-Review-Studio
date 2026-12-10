@@ -4,39 +4,38 @@
 
 - Repository: `kurtchief/Vine-Review-Studio`
 - Application version: `0.4.0`
-- Branch: `main`
-- Resume started from `7d393f2dbddb92557656a7845d452e5b49bdf428`; the worktree was clean and matched `origin/main` after fetching.
-- Historical baseline: v0.3.5 / `f05bfd7`; no reset was performed.
-- M0–M7 application implementation is present. The M7 installer pipeline is not yet verified because its first final run failed during installer compilation.
+- Local branch: `main`; the installer repair is committed locally as `840fcd58e47d2ee148aa74b70754024d212fc700`.
+- The local Git transport could not authenticate. The connected GitHub integration published the same repair tree as `c7badc83c729b9cfdf08ed8759181a852c448ff6` on `codex/m7-installer-root-840fcd5` and opened [PR #1](https://github.com/kurtchief/Vine-Review-Studio/pull/1). At the time of this handoff, the PR is open and `origin/main` remains at `7d393f2dbddb92557656a7845d452e5b49bdf428`.
+- Historical baseline: v0.3.5 / `f05bfd7`; no reset was performed. M0–M7 implementation is present.
 
-## Completed work and evidence
+## Completed work and verification
 
-- M0 regression infrastructure and M1–M7 implementation are described in `DEVELOPMENT-ROADMAP.md`; earlier implementation commits are `43e2718`, `721d27f`, `5a72b9a`, and `5a65bc0`.
-- Previous Windows verification recorded 42 passing tests, successful restore, a clean full-transitive NuGet vulnerability report, and a successful self-contained `win-x64` publish. The synthetic matching fixture was 8 generated images (top-1 8/8, top-5 8/8, coverage 3/8); it does not establish real-photo accuracy.
-- M7 workflow run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) failed. Tests, restore/audit and app publish passed. Inno Setup compilation failed at `installer/VineReviewStudio.iss:35` with `Unknown type 'HKEY'`; installer smoke test and both artifact uploads were skipped.
-- The follow-up run for the handoff checkpoint, [48668254219](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48668254219), also failed on the same installer issue.
-- The installer declaration has been corrected locally to use Inno Setup's integer registry-root type. The fix still needs a Windows workflow run before it is marked verified.
+- M7 installer repair: `installer/VineReviewStudio.iss` now uses `Integer` for the Inno Setup registry-root parameter. The source tree at local commit `840fcd58e47d2ee148aa74b70754024d212fc700` matches the initial PR commit tree.
+- The first final runs, [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) and [48668254219](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48668254219), failed at installer compilation with `Unknown type 'HKEY'`. The later fix was validated by successful push run [48672927261](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48672927261) and PR run [48673007815](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815).
+- PR run 48673007815 passed all 42 Windows regression tests, restore, the transitive NuGet vulnerability report (no vulnerable packages), self-contained `win-x64` publish, Inno Setup compilation, silent install/reinstall/uninstall smoke test, and both artifact uploads. The smoke test confirmed that the data-retention marker outside the install directory remained after uninstall.
+- App artifact: ID `16469056948`, ZIP digest `sha256:638355d4b42491bda6c21561f788b56d477ffc35da3c60e2e7ec255fe4ec79c2`.
+- Installer artifact: ID `16468156840`, ZIP digest `sha256:b6760c3d9de4adb9ffa24ebb5fc0121cdbc6e1de80a354f6a68b5fbe5db4478e`. Packaged setup executable SHA-256: `ae89f31ff3d06b7655e3fe0e2ed5e1cfc80c0595aeb93ef1be37a4fadd83b8b0`.
+- Earlier local verification recorded 42 passing tests, successful restore/audit/publish, and the 8-image synthetic matching benchmark in `DEVELOPMENT-ROADMAP.md`. That fixture does not establish real-photo accuracy.
 
-## Current environment and validation
+## Current environment and validation limits
 
-- This machine has no `dotnet` SDK on `PATH` and no local Inno Setup compiler, so app tests/publish and installer compilation cannot run here.
-- Git fetch from `origin` succeeded after allowing the required `.git` metadata write. GitHub Actions and artifacts are readable through the connected GitHub integration.
-- Static validation: `git diff --check` passed. Windows regression, vulnerability audit, publish, installer compile and install/reinstall/uninstall smoke test remain delegated to CI.
+- This machine has no .NET SDK or Inno Setup compiler. The attempted local `dotnet test` could not start; the Windows Actions run supplies the current automated verification.
+- The GitHub App connection could create the feature branch and PR, but local `git push` reported that it could not obtain a password. Preserve the local commits and do not try to bypass branch protection.
 - No user database, photos, credentials or live integrations were opened.
 
-## Remaining tasks in order
+## Remaining acceptance tasks
 
-1. Review and commit the installer registry-root type fix on the existing authorized `main` workflow; push it and inspect the resulting Windows Actions run.
-2. If Inno Setup compilation fails again, inspect the job log and repair it. Do not mark M7 complete until the installer smoke test and both uploads pass.
-3. Record the successful run, app and installer artifact IDs/digests, and installer `.sha256` contents in `DEVELOPMENT-ROADMAP.md` and `RELEASE-NOTES.md`; update this handoff with exact commit IDs.
-4. Keep manual acceptance separate: real-version upgrade, WebView2 availability, Amazon/Vine selectors, Google account import, local AI engines/models/hardware, and an independently labeled real-photo benchmark.
+1. Confirm the documentation update on PR #1 passes its Actions check. Merge only through the repository's normal protected-branch path.
+2. On a disposable Windows profile, manually test a real-version upgrade, WebView2 detection/availability, and uninstall while retaining `%LOCALAPPDATA%\VineReviewStudio`.
+3. With disposable credentials/data, validate Google Photos OAuth and resume/account scoping, authorized Amazon/Vine selectors and queue behavior, and locally configured Ollama/Tesseract/ONNX/DirectML engines.
+4. Measure smart matching on an independently labeled real-photo set and report top-1/top-5, coverage, latency, hardware and engine/model versions.
 
 ## Dependencies and machine-specific setup
 
-- Windows x64, .NET 10 SDK, WebView2 Evergreen Runtime for the Amazon browser workspace, and Inno Setup 6 to reproduce the full pipeline locally.
-- Optional integrations require user configuration: Google OAuth desktop client, authorized Amazon/Vine browser access, Ollama/Tesseract/ONNX model files, and compatible DirectML hardware.
-- Do not copy machine credentials, OAuth material, live application data or model weights into the repository.
+- Windows x64, .NET 10 SDK, Inno Setup 6, and WebView2 Evergreen Runtime for the Amazon browser workspace.
+- Optional integrations require user configuration: Google OAuth desktop client, authorized Amazon/Vine access, Ollama/Tesseract/ONNX model files, and compatible DirectML hardware.
+- Do not copy credentials, OAuth material, live application data or model weights into the repository.
 
 ## Next Codex session instructions
 
-Read `AGENTS.md`, this file, `DEVELOPMENT-ROADMAP.md`, and `RELEASE-NOTES.md`. Check `git status`, `git log`, and the latest `origin/main` before editing. Start with the M7 registry-root fix recorded above, wait for its Actions result, repair any installer or smoke-test failure, and finish the artifact and handoff records. Do not publish a public release, sign with an unknown certificate, deploy to a user's machine, or call the application production-ready while the manual acceptance items remain open.
+Read `AGENTS.md`, this handoff, `DEVELOPMENT-ROADMAP.md`, `README.md`, `SMART-MATCHING.md` and `RELEASE-NOTES.md`. Check local and remote Git state, then inspect PR #1 and its latest Windows run. Finish only the remaining docs/CI status update or authorized protected-branch merge; keep the manual acceptance items clearly separate. Do not publish a public release, sign with an unknown certificate, deploy to a user's machine, or call the application production-ready while external acceptance remains open.
