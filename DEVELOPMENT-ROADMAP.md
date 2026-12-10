@@ -68,21 +68,24 @@ Status: **implemented; automated verified; final dependency audit pending below*
 
 Implemented: version 0.4.0, updated README and smart-matching guide, release notes, versioned Inno Setup metadata/icon, optional signing, installer SHA-256, and CI packaging for the app and installer. The app artifact is unsigned unless an authorized certificate is explicitly supplied. WebView2 Evergreen Runtime remains a prerequisite for the Amazon browser workspace.
 
-Verification: final Windows restore/test/audit/publish/installer/Actions results, exact commits and artifact hashes are recorded below after the release workflow finishes. No public release or deployment is authorized or performed.
+Verification: final Windows restore/test/audit/publish/installer/Actions results, exact commits and artifact hashes are recorded below. No public release or deployment is authorized or performed.
 
-Status: **implementation complete; verification pending final workflow**.
+Status: **implementation and Windows CI verification complete; real-machine and live-integration acceptance remains pending**.
 
 ## Final verification record
 
-Checkpoint recorded on 2026-12-10 at `5a65bc071926521b0959f25c25968cdd0d28275d` (`main`).
+The baseline below was recorded from `5a65bc071926521b0959f25c25968cdd0d28275d` before the final installer repair.
 
 - Local Windows x64 restore succeeded: `dotnet restore VineReviewStudio.csproj -r win-x64 -p:SelfContained=true`.
 - Local regression suite: 42 passed, 0 failed on .NET SDK 10.0.404 / runtime 10.0.16. Local full-transitive NuGet vulnerability report: no vulnerable packages.
 - Local self-contained publish succeeded. `publish/VineReviewStudio.exe` reports FileVersion 0.4.0.0, ProductVersion `0.4.0+5a65bc071926521b0959f25c25968cdd0d28275d`, SHA-256 `1D10DFBD581224B5467B26970B185BF99826EC0645531F1070C20815F1BF5D1F`.
 - The M1–M6 push run [48666166326](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666166326) passed all tests, audit and publish. Artifact `16466015008` (`VineReviewStudio-win-x64`) digest: `sha256:2cb3c71331bcecc66659d6d3a22f0555d3a79a867b8ac770ec36bab948314e6b`.
 - The M3 fallback follow-up run [48666930242](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666930242) passed all tests, audit and publish.
-- Final M7 run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) was **in progress** when work paused. Restore, 42-test regression suite, audit and app publish had passed. Its current step was installing Inno Setup; installer compilation, silent install/reinstall/uninstall smoke check and artifact uploads were still pending.
-- Inno Setup is not installed in the local workspace, so no local installer executable was built. The M7 Windows workflow performs that compile and smoke test. Check run 48667735243 before reporting installer completion; if it fails, inspect the build job logs and fix the installer/workflow.
+- Final M7 run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) completed with failure. Its 42-test regression suite, restore/audit and app publish passed; Inno Setup failed compiling `installer/VineReviewStudio.iss:35` with `Unknown type 'HKEY'`. Installer smoke test and artifact uploads were skipped.
+- Handoff-checkpoint run [48668254219](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48668254219) failed on the same Inno Setup declaration. The script was corrected to declare the registry root as `Integer`, the type expected by Inno Setup's registry functions; the corrected version passed the later Windows runs listed below.
+- Repair PR [#1](https://github.com/kurtchief/Vine-Review-Studio/pull/1), head commit `c7badc83c729b9cfdf08ed8759181a852c448ff6`, passed push run [48672927261](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48672927261) and PR run [48673007815](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815). The Windows run reports 42 passed tests, no vulnerable packages, successful self-contained publish, successful installer compilation and successful silent install/reinstall/uninstall smoke test with the data-retention marker preserved.
+- Run `48673007815` uploaded app artifact `16469056948` (`VineReviewStudio-win-x64`), digest `sha256:638355d4b42491bda6c21561f788b56d477ffc35da3c60e2e7ec255fe4ec79c2`, and installer artifact `16468156840` (`VineReviewStudio-installer-win-x64`), digest `sha256:b6760c3d9de4adb9ffa24ebb5fc0121cdbc6e1de80a354f6a68b5fbe5db4478e`. Installer executable SHA-256 from the packaged `.sha256` file: `ae89f31ff3d06b7655e3fe0e2ed5e1cfc80c0595aeb93ef1be37a4fadd83b8b0`.
+- Local `dotnet test` could not start because this workspace has no .NET SDK. CI ran the complete Windows suite successfully. Earlier local restore, audit and publish results are retained above as evidence for commit `5a65bc0`.
 - The earlier M0 run [48651187758](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48651187758) passed and uploaded the initial M0 app artifact.
 
 Resume instructions and the commit list are in [CURRENT-HANDOFF.md](CURRENT-HANDOFF.md). Do not call the app production-ready until the listed live account, model/hardware and real-photo acceptance checks are completed.

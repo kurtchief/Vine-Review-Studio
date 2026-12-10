@@ -32,7 +32,7 @@ Filename: "{app}\VineReviewStudio.exe"; Description: "Launch Vine Review Studio"
 const
   WebView2Client = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
 
-function HasWebView2At(const RootKey: HKEY; const SubKey: String): Boolean;
+function HasWebView2At(const RootKey: Integer; const SubKey: String): Boolean;
 var
   Version: String;
 begin
