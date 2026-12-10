@@ -2,9 +2,15 @@
 
 Baseline: v0.3.5 / 72b5ec7. All items below are audit-and-complete tasks, not assertions that every listed defect still exists. Verify current source and CI before changing. User confirmed v0.2.13 Google import workflow; v0.3.3 built successfully but user reported poor matching and blank suggested product preview on 133 photos. v0.3.4 and v0.3.5 attempted fixes; runtime acceptance is not established. Mark each item with commit, evidence and status (pending / implemented / automated verified / runtime verified / externally blocked).
 
+## Execution status — 2026-12-10
+- M0: automated verified locally. Added a Windows-targeted xUnit project isolated from the WPF app compile glob, wired it into Actions, and ran 9 tests on .NET SDK 10.0.404 / runtime 10.0.16. Coverage includes imports, a sanitized HTML parser fixture, transactional SQLite schema upgrade and backup integrity, deterministic synthetic photo import/deduplication/original retention, and STA construction of Settings and Smart Matching windows in light and dark themes. Command: `dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore`; 9 passed, 0 failed. Windows GitHub Actions run 48477529139 for 72b5ec7 passed restore, vulnerability report, self-contained publish and artifact upload; the newer starting commit f05bfd7 had no associated push run when inspected. New workflow run remains pending a push.
+- Environment note: sandboxed NuGet restore and VSTest local host networking initially failed; restore and test succeeded with the execution network permission. Local restore selected ONNX Runtime DirectML 1.24.1 for the project’s lower bound 1.23.2 and emitted NU1603; this dependency resolution is audited before release rather than hidden.
+- Runtime acceptance: no live Amazon page, Google account, Ollama server/model, Tesseract installation, DirectML GPU test, or user library was used. Those remain separately tracked until a safe fixture or user-run acceptance is available.
+
 ## M0 — Baseline and regression infrastructure
 - Inspect current HEAD, workflow runs, dependencies, build errors and all major workflows. Establish reproducible Windows build; add tests and CI. Test startup and modal windows on STA, both themes, database migration and rollback. Use synthetic data only.
 - Inventory actual implementation vs stale README. Establish release acceptance matrix and known limitations. Commit baseline fixes/tests.
+- Status: implemented and automated verified locally; test CI wiring awaits the next push. Starting CI baseline evidence is recorded above.
 
 ## M1 — Central AI setup and listing/review workflow
 - Finish centralized Settings for text/vision models, endpoint, optional OCR executable/language and ONNX model/provider. Persist and validate settings; migrate existing preferences. Keep explicit enable switches, no surprise external requests.
