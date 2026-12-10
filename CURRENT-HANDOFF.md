@@ -1,34 +1,42 @@
 # Current handoff — 2026-12-10
 
-## Repository state
+## Repository and application state
 
 - Repository: `kurtchief/Vine-Review-Studio`
+- Application version: `0.4.0`
 - Branch: `main`
-- Starting historical baseline inspected: v0.3.5 / `f05bfd7`
-- Current code commit: `5a65bc071926521b0959f25c25968cdd0d28275d` (M7 release docs and installer pipeline)
-- Prior commits: `43e27187e187c8ca353c30934609129bfa54516a` (M0 test infrastructure); `721d27f7e8ce4f16d9ad54105fb420ea7454706f` (integrated M1–M6 implementation); `5a72b9a08a74b47c6ffc2818bfceeafa65e5d106` (M3 DirectML-to-CPU fallback)
-- Worktree was clean before this handoff note. All application and release changes are pushed to `origin/main`.
+- Resume started from `7d393f2dbddb92557656a7845d452e5b49bdf428`; the worktree was clean and matched `origin/main` after fetching.
+- Historical baseline: v0.3.5 / `f05bfd7`; no reset was performed.
+- M0–M7 application implementation is present. The M7 installer pipeline is not yet verified because its first final run failed during installer compilation.
 
-## Completed and verified so far
+## Completed work and evidence
 
-- Local Windows regression suite: 42 passed, 0 failed (`dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore`). Tests use temporary roots, synthetic images/HTML, mocked HTTP and disposable SQLite databases.
-- Local restore, full-transitive NuGet vulnerability report and self-contained `win-x64` publish succeeded. Audit reported no vulnerable packages.
-- Synthetic matching fixture: 8 generated images; top-1 8/8, top-5 8/8, coverage 3/8, 66.0 ms total / 8.25 ms per image. This is not representative real-photo accuracy.
-- Local EXE: version 0.4.0.0; SHA-256 `1D10DFBD581224B5467B26970B185BF99826EC0645531F1070C20815F1BF5D1F`.
-- M1–M6 Windows run [48666166326](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666166326) succeeded. M3 fallback run [48666930242](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666930242) succeeded.
+- M0 regression infrastructure and M1–M7 implementation are described in `DEVELOPMENT-ROADMAP.md`; earlier implementation commits are `43e2718`, `721d27f`, `5a72b9a`, and `5a65bc0`.
+- Previous Windows verification recorded 42 passing tests, successful restore, a clean full-transitive NuGet vulnerability report, and a successful self-contained `win-x64` publish. The synthetic matching fixture was 8 generated images (top-1 8/8, top-5 8/8, coverage 3/8); it does not establish real-photo accuracy.
+- M7 workflow run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) failed. Tests, restore/audit and app publish passed. Inno Setup compilation failed at `installer/VineReviewStudio.iss:35` with `Unknown type 'HKEY'`; installer smoke test and both artifact uploads were skipped.
+- The follow-up run for the handoff checkpoint, [48668254219](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48668254219), also failed on the same installer issue.
+- The installer declaration has been corrected locally to use Inno Setup's integer registry-root type. The fix still needs a Windows workflow run before it is marked verified.
 
-## Current wait point
+## Current environment and validation
 
-Final M7 Windows run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) was in progress at handoff. Its regression, audit and publish steps passed. It was installing Inno Setup. Installer compile, install/reinstall/uninstall smoke test and app/installer artifact uploads remained pending. Local Inno Setup is unavailable.
+- This machine has no `dotnet` SDK on `PATH` and no local Inno Setup compiler, so app tests/publish and installer compilation cannot run here.
+- Git fetch from `origin` succeeded after allowing the required `.git` metadata write. GitHub Actions and artifacts are readable through the connected GitHub integration.
+- Static validation: `git diff --check` passed. Windows regression, vulnerability audit, publish, installer compile and install/reinstall/uninstall smoke test remain delegated to CI.
+- No user database, photos, credentials or live integrations were opened.
 
-## Next steps when resuming
+## Remaining tasks in order
 
-1. Check run `48667735243` and its build job. If it failed, inspect its logs and fix the installer, PowerShell smoke step or packaging, then rerun CI.
-2. If successful, fetch the run artifacts. Record both artifact IDs/digests and the installer `.sha256` value in `DEVELOPMENT-ROADMAP.md` and `RELEASE-NOTES.md`.
-3. The installer smoke test covers silent install, same-version reinstall and uninstall in a temporary app directory, plus retention of a marker outside the install directory. It does not prove a real-version upgrade or test a machine with WebView2 missing. Keep those as manual acceptance items.
-4. Commit and push the final verification record, verify the resulting Actions run, then report commits, tests, audit, artifacts, benchmark limits and remaining live account/model/hardware checks.
-5. Do not publish a public release, sign without an authorized certificate or install on a user's machine.
+1. Review and commit the installer registry-root type fix on the existing authorized `main` workflow; push it and inspect the resulting Windows Actions run.
+2. If Inno Setup compilation fails again, inspect the job log and repair it. Do not mark M7 complete until the installer smoke test and both uploads pass.
+3. Record the successful run, app and installer artifact IDs/digests, and installer `.sha256` contents in `DEVELOPMENT-ROADMAP.md` and `RELEASE-NOTES.md`; update this handoff with exact commit IDs.
+4. Keep manual acceptance separate: real-version upgrade, WebView2 availability, Amazon/Vine selectors, Google account import, local AI engines/models/hardware, and an independently labeled real-photo benchmark.
 
-## External acceptance still outstanding
+## Dependencies and machine-specific setup
 
-No live Amazon/Vine page, Google account, personal library, Ollama model, Tesseract installation, ONNX weights or DirectML GPU was available. Validate those on a disposable/test profile. Measure matching with an independently labeled real-photo dataset before making accuracy claims.
+- Windows x64, .NET 10 SDK, WebView2 Evergreen Runtime for the Amazon browser workspace, and Inno Setup 6 to reproduce the full pipeline locally.
+- Optional integrations require user configuration: Google OAuth desktop client, authorized Amazon/Vine browser access, Ollama/Tesseract/ONNX model files, and compatible DirectML hardware.
+- Do not copy machine credentials, OAuth material, live application data or model weights into the repository.
+
+## Next Codex session instructions
+
+Read `AGENTS.md`, this file, `DEVELOPMENT-ROADMAP.md`, and `RELEASE-NOTES.md`. Check `git status`, `git log`, and the latest `origin/main` before editing. Start with the M7 registry-root fix recorded above, wait for its Actions result, repair any installer or smoke-test failure, and finish the artifact and handoff records. Do not publish a public release, sign with an unknown certificate, deploy to a user's machine, or call the application production-ready while the manual acceptance items remain open.

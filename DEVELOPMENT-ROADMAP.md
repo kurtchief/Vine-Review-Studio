@@ -70,7 +70,7 @@ Implemented: version 0.4.0, updated README and smart-matching guide, release not
 
 Verification: final Windows restore/test/audit/publish/installer/Actions results, exact commits and artifact hashes are recorded below after the release workflow finishes. No public release or deployment is authorized or performed.
 
-Status: **implementation complete; verification pending final workflow**.
+Status: **implementation complete; final verification blocked by an installer compile error, with a source fix awaiting a rerun**.
 
 ## Final verification record
 
@@ -81,8 +81,9 @@ Checkpoint recorded on 2026-12-10 at `5a65bc071926521b0959f25c25968cdd0d28275d` 
 - Local self-contained publish succeeded. `publish/VineReviewStudio.exe` reports FileVersion 0.4.0.0, ProductVersion `0.4.0+5a65bc071926521b0959f25c25968cdd0d28275d`, SHA-256 `1D10DFBD581224B5467B26970B185BF99826EC0645531F1070C20815F1BF5D1F`.
 - The M1–M6 push run [48666166326](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666166326) passed all tests, audit and publish. Artifact `16466015008` (`VineReviewStudio-win-x64`) digest: `sha256:2cb3c71331bcecc66659d6d3a22f0555d3a79a867b8ac770ec36bab948314e6b`.
 - The M3 fallback follow-up run [48666930242](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48666930242) passed all tests, audit and publish.
-- Final M7 run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) was **in progress** when work paused. Restore, 42-test regression suite, audit and app publish had passed. Its current step was installing Inno Setup; installer compilation, silent install/reinstall/uninstall smoke check and artifact uploads were still pending.
-- Inno Setup is not installed in the local workspace, so no local installer executable was built. The M7 Windows workflow performs that compile and smoke test. Check run 48667735243 before reporting installer completion; if it fails, inspect the build job logs and fix the installer/workflow.
+- Final M7 run [48667735243](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48667735243) completed with failure. Its 42-test regression suite, restore/audit and app publish passed; Inno Setup failed compiling `installer/VineReviewStudio.iss:35` with `Unknown type 'HKEY'`. Installer smoke test and artifact uploads were skipped.
+- Handoff-checkpoint run [48668254219](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48668254219) failed on the same Inno Setup declaration. The script now declares the registry root as `Integer`, the type expected by Inno Setup's registry functions. This local fix has not yet been run on Windows.
+- This workspace has no .NET SDK or Inno Setup compiler, so local tests/publish and installer compilation are unavailable. The next Windows Actions run must pass regression tests, the vulnerability report, self-contained publish, installer compile, silent install/reinstall/uninstall smoke test and both artifact uploads before final M7 verification can be recorded.
 - The earlier M0 run [48651187758](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48651187758) passed and uploaded the initial M0 app artifact.
 
 Resume instructions and the commit list are in [CURRENT-HANDOFF.md](CURRENT-HANDOFF.md). Do not call the app production-ready until the listed live account, model/hardware and real-photo acceptance checks are completed.
