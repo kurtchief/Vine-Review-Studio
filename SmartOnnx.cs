@@ -1,0 +1,21 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+namespace VineReviewStudio;
+internal sealed class SmartOnnx:IDisposable {
+ readonly InferenceSession session;readonly string fingerprint,input,output;readonly int size;
+ public SmartOnnx(string path,bool gpu){
+ using(var stream=File.OpenRead(path))fingerprint=Convert.ToHexString(SHA256.HashData(stream));
+ using var options=new SessionOptions();if(gpu){options.EnableMemoryPattern=false;options.ExecutionMode=ExecutionMode.ORT_SEQUENTIAL;options.AppendExecutionProvider_DML(0);}
+ session=new InferenceSession(path,options);try{if(session.InputMetadata.Count!=1)throw new InvalidDataException("Use a standalone CLIP image encoder with one pixel_values input.");var item=session.InputMetadata.First();input=item.Key;var dims=item.Value.Dimensions;if(item.Value.ElementType!=typeof(float)||dims.Length!=4||dims[1]!=3||dims[2]!=dims[3]||dims[2]<32||dims[2]>1024)throw new InvalidDataException("Expected float NCHW image input with fixed square dimensions.");size=dims[2];output=session.OutputMetadata.ContainsKey("image_embeds")?"image_embeds":session.OutputMetadata.Count==1?session.OutputMetadata.First().Key:throw new InvalidDataException("Expected image_embeds output.");}catch{session.Dispose();throw;}
+ }
+ public float[] Encode(PhotoLibrary library,byte[] bytes){
+ var key="clip-nchw-v1:"+fingerprint+":"+Convert.ToHexString(SHA256.HashData(bytes));var cached=library.MatchCache(key);if(cached!=null&&cached.Length>=4&&cached.Length%4==0){var a=new float[cached.Length/4];Buffer.BlockCopy(cached,0,a,0,cached.Length);return a;}
+ using var stream=new MemoryStream(bytes);var frame=BitmapDecoder.Create(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad).Frames[0];int side=Math.Min(frame.PixelWidth,frame.PixelHeight);var crop=new CroppedBitmap(frame,new System.Windows.Int32Rect((frame.PixelWidth-side)/2,(frame.PixelHeight-side)/2,side,side));var scaled=new TransformedBitmap(crop,new ScaleTransform((double)size/side,(double)size/side));var bitmap=new FormatConvertedBitmap(scaled,PixelFormats.Rgb24,null,0);if(bitmap.PixelWidth!=size||bitmap.PixelHeight!=size)throw new InvalidDataException("Unexpected resized dimensions.");var pixels=new byte[size*size*3];bitmap.CopyPixels(pixels,size*3,0);var tensor=new DenseTensor<float>(new[]{1,3,size,size});float[] mean={.48145466f,.4578275f,.40821073f},std={.26862954f,.26130258f,.27577711f};for(int y=0;y<size;y++)for(int x=0;x<size;x++)for(int c=0;c<3;c++)tensor[0,c,y,x]=(pixels[(y*size+x)*3+c]/255f-mean[c])/std[c];using var result=session.Run(new[]{NamedOnnxValue.CreateFromTensor(input,tensor)});var embedding=result.First(x=>x.Name==output).AsTensor<float>();if(embedding.Rank!=2||embedding.Dimensions[0]!=1)throw new InvalidDataException("Expected one pooled image embedding.");var values=embedding.ToArray();double norm=Math.Sqrt(values.Sum(x=>(double)x*x));if(!double.IsFinite(norm)||norm<=0)throw new InvalidDataException("Invalid embedding.");for(int i=0;i<values.Length;i++)values[i]/=(float)norm;var data=new byte[values.Length*4];Buffer.BlockCopy(values,0,data,0,data.Length);library.SaveMatchCache(key,data);return values;
+ }
+ public static double Similarity(float[] a,float[] b){if(a.Length!=b.Length)return 0;double sum=0;for(int i=0;i<a.Length;i++)sum+=(double)a[i]*b[i];return Math.Clamp(sum,0,1);}
+ public void Dispose()=>session.Dispose();
+}
