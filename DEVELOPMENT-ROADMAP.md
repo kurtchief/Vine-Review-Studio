@@ -1,50 +1,85 @@
-# Development roadmap — completion handoff
+# Development roadmap and verification handoff
 
-Baseline: v0.3.5 / 72b5ec7. All items below are audit-and-complete tasks, not assertions that every listed defect still exists. Verify current source and CI before changing. User confirmed v0.2.13 Google import workflow; v0.3.3 built successfully but user reported poor matching and blank suggested product preview on 133 photos. v0.3.4 and v0.3.5 attempted fixes; runtime acceptance is not established. Mark each item with commit, evidence and status (pending / implemented / automated verified / runtime verified / externally blocked).
+Baseline inspected: v0.3.5 at `f05bfd7` on `main`; no reset performed. The earlier v0.3.3–v0.3.5 notes reported poor smart-match recommendations and blank previews, so current implementation and acceptance were checked directly. This document distinguishes automated verification from external runtime acceptance.
 
 ## Execution status — 2026-12-10
-- M0: automated verified locally. Added a Windows-targeted xUnit project isolated from the WPF app compile glob, wired it into Actions, and ran 9 tests on .NET SDK 10.0.404 / runtime 10.0.16. Coverage includes imports, a sanitized HTML parser fixture, transactional SQLite schema upgrade and backup integrity, deterministic synthetic photo import/deduplication/original retention, and STA construction of Settings and Smart Matching windows in light and dark themes. Command: `dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore`; 9 passed, 0 failed. Windows GitHub Actions run 48477529139 for 72b5ec7 passed restore, vulnerability report, self-contained publish and artifact upload; the newer starting commit f05bfd7 had no associated push run when inspected. New workflow run remains pending a push.
-- Environment note: sandboxed NuGet restore and VSTest local host networking initially failed; restore and test succeeded with the execution network permission. Local restore selected ONNX Runtime DirectML 1.24.1 for the project’s lower bound 1.23.2 and emitted NU1603; this dependency resolution is audited before release rather than hidden.
-- Runtime acceptance: no live Amazon page, Google account, Ollama server/model, Tesseract installation, DirectML GPU test, or user library was used. Those remain separately tracked until a safe fixture or user-run acceptance is available.
+
+- M0 test infrastructure commit: `43e27187e187c8ca353c30934609129bfa54516a`. Windows Actions run [48651187758](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48651187758) passed tests, vulnerability audit, self-contained publish and uploaded `VineReviewStudio-win-x64` (artifact `16458341564`, SHA-256 `665b65e23311556e0d5325dd8c1cfd476c18afcd782ad41b9e5405e32a85bade`).
+- Current M1–M6 implementation regression run: `dotnet test tests/VineReviewStudio.Tests/VineReviewStudio.Tests.csproj -c Release --no-restore --logger "console;verbosity=minimal"` — 39 passed, 0 failed on Windows x64, .NET SDK 10.0.404 / runtime 10.0.16. Fixtures use generated inputs, isolated temporary roots and disposable SQLite databases.
+- Smart-match synthetic benchmark: 8 generated held-out product-pattern photos; top-1 8/8, top-5 8/8, suggestion coverage 3/8, 66.0 ms total / 8.25 ms per photo. Machine: Windows NT 10.0.26200.0, x64, 14 logical processors; engine: CPU color/spatial/gradient v4. Five of eight cases abstained. This small fixture is not evidence of real-photo accuracy.
+- ONNX Runtime DirectML resolves to 1.24.1. Vulnerability audit, final publish, installer validation, final commits and their Actions/artifact links are appended when complete.
+- No live Vine/Amazon page, Google account, personal library, Ollama model, Tesseract installation, ONNX weight file or DirectML GPU was used. Those runtime checks remain externally blocked and are listed at the end.
 
 ## M0 — Baseline and regression infrastructure
-- Inspect current HEAD, workflow runs, dependencies, build errors and all major workflows. Establish reproducible Windows build; add tests and CI. Test startup and modal windows on STA, both themes, database migration and rollback. Use synthetic data only.
-- Inventory actual implementation vs stale README. Establish release acceptance matrix and known limitations. Commit baseline fixes/tests.
-- Status: implemented and automated verified locally; test CI wiring awaits the next push. Starting CI baseline evidence is recorded above.
 
-## M1 — Central AI setup and listing/review workflow
-- Finish centralized Settings for text/vision models, endpoint, optional OCR executable/language and ONNX model/provider. Persist and validate settings; migrate existing preferences. Keep explicit enable switches, no surprise external requests.
-- Detect Ollama installed models, distinguish text/vision capabilities, test actual text AND image inference with synthetic image, report useful actionable errors, connection timeout/cancellation and model missing/server stopped. Provide setup links, copyable commands, hardware guidance and optional model download with explicit confirmation; no silent installs. Preserve custom OpenAI-compatible text endpoints. Ensure local-only model requests cannot be redirected/proxied to external endpoints.
-- Summarize listing: loading state, cancel/retry, clear errors, persist per-product summary in SQLite, prevent cross-product stale results, regenerate explicitly when listing changes. Preserve existing details and drafts. Review generation: same reliability, use firsthand notes only, do not overwrite edited draft without confirmation. Test mock endpoints, invalid JSON, missing model, offline, switching products during inference.
-- Acceptance: one settings workflow enables summaries, drafts and photo matching; preferences survive restart; no AI required for core workflows.
+Scope: inspect current branch/source/workflows and CI; add isolated Windows tests, STA/theme coverage and synthetic storage/import tests; wire test execution into CI.
 
-## M2 — Smart matching UI and approval workflow
-- Fix blank preview, top candidate selection, missing thumbnails and dark-mode controls. Validate actual binding templates and selection events. Show top five ranked alternatives with images, title/ASIN/order date, clear no-match state, searchable manual product picker. Keep ranked alternatives distinct from full catalog.
-- Responsive resizable split panes, scrollable previews, zoom/original toggle, keyboard navigation, group gallery showing all selected photos, readable titles, progress/cancel/resume, reject/skip and review queue. No misleading confidence percentages. Display engine used, evidence, ambiguity and missing data. Preserve user choices during refresh where safe.
-- Explicit single/bulk confirmation; transactionally assign only still-unassigned photos, handle stale/deleted records, no silent reassignment; read-only benchmark cannot mutate. Test selection and approval including failure and cancellation. Never auto-assign.
+Status: **automated verified locally and by CI**. Test project is excluded from the WPF application's compile glob. The M0 run and artifact are linked above. Current suite has since grown to 39 tests. Current final workflow status is recorded below.
 
-## M3 — Matching accuracy and engine reliability
-- Audit SmartImageFeatures, SmartMatcher, SmartCapture, SmartLocalVision, SmartOcr, SmartOnnx. Basic color/gradient features are not semantic recognition; improve or label low-evidence suggestions and abstain when indistinguishable. Fix background dominance, orientation, aspect ratio/crop and similar products. Use capture date (not import date), soft order-date compatibility, adjustable grouping window plus visual coherence; unknown dates neutral.
-- Validate CLIP model contract, preprocessing, output rank/dimensions, finite values, model fingerprints (including external weights if supported), cache versioning and provider selection. Add SigLIP support only with correct distinct preprocessing and tested model contract; otherwise explicitly document unsupported. Provide trustworthy model acquisition/export instructions, license and checksum guidance; do not bundle unlicensed models. CPU and DirectML fallback with explicit status; actual inference test with supported model when available.
-- OCR: reliable Tesseract setup and language detection, bounded subprocess I/O, timeout/cancel, cleanup, cache key includes engine/model/config. Extract model numbers, brand and distinctive text; do not let generic listing words dominate. Ollama vision: validate model capabilities, bound payloads, cache by model digest/prompt/preprocessing, handle errors per image, allow resume; do not silently switch engine or upload.
-- Combine calibrated/validated evidence or clearly label heuristic rankings; compare candidate separation and reject low evidence. Use confirmed assignments as references without self-match or accidental feedback loops. Optimize tokenization and reference indexing, avoid repeated DB reads and unnecessary decoding; bound memory and concurrency, preserve cancellation. Cache cleanup without deleting originals.
-- Acceptance: deterministic tests for scores, dates, grouping, cache invalidation, no-match, similar products and engine failures. Benchmark held-out groups (not merely identical hash exclusion), report coverage/top-1/top-5 and elapsed time per engine; compare baseline vs improvements. Actual user-photo accuracy requires user testing; do not invent results. Include synthetic or licensed fixture benchmark in CI and exportable local report.
+## M1 — AI setup and listing/review workflow
 
-## M4 — Photo library and Google Photos regression
-- Preserve working OAuth system-browser flow, persistent encrypted tokens, Picker session recovery, 500-photo import, duplicate detection, pause/resume and preview sizing. Test mocked pagination, expiry, retries, 401/403/404/410, duplicate IDs and interrupted import. Account-scope media mappings correctly; reconcile counts and durable checkpoints, distinguish videos/failures/existing/new/remaining. Add clear resume/discard controls without losing accepted photos.
-- Audit SQLite atomic import, foreign keys, migration marker, original/enhanced BLOB integrity, deletion cascades, per-product edits and cache invalidation. Ensure originals never overwritten; restore original and non-destructive enhancement. Fix duplicate preview/edit behavior, HEIC/TIFF codec errors, large files, scrolling, batch actions and progress. Move Amazon reference thumbnails into SQLite or document intentional cache-only design with backup coverage. No permanent duplicate originals.
-- Acceptance: synthetic interrupted imports resume without duplicate records or data loss; deletion and unlink semantics correct; actual Google account tests remain user-run if unavailable.
+Implemented: centralized local-first text, vision, OCR and ONNX preferences; Ollama model discovery and synthetic inference checks; OpenAI-compatible text requests with timeout, cancellation, response limits and loopback proxy/redirect protections; remote HTTPS use requires explicit consent. Product summaries persist with input hashes and stale results are rejected. Review generation requires firsthand notes and protects existing drafts.
 
-## M5 — Amazon product and review management
-- Verify order/review imports, manual HTML/clipboard/CSV, ASIN/order-ID reconciliation, dates, ETV, status and image extraction. Add sanitized fixtures, preview validation, duplicate/ambiguous row handling and parser diagnostics. Preserve notes, drafts and photos during reimport.
-- Verify user-triggered bulk listing retrieval, automatic queue advance, manual retry/skip/resume, timeouts and navigation generation guards. Keep listing image distinct from personal photos, refresh stale images safely, show per-item failures. Do not bypass Amazon restrictions or automate review submission.
-- Polish search/filter/sort, dashboard counts, product details, review workflow, accessibility and export. Test real authenticated pages only with user authorization; provide manual acceptance steps otherwise.
+Verification: mock HTTP and isolated storage/WPF tests pass as part of the 39-test suite. No live Ollama or remote endpoint and no real user-profile restart were tested.
+
+Status: **implemented; automated verified; external model/runtime acceptance pending**.
+
+## M2 — Smart matching UI and approval
+
+Implemented: resizable review layout, top-five alternatives separate from catalog search, product metadata and previews, no-match states, grouping gallery, progress/cancellation, engine/evidence/errors, explicit single/group approval, read-only report, and transactional assignment of only photos that remain unassigned.
+
+Verification: STA construction in both themes and assignment behavior pass synthetic tests. Full visual review on a target display is still required.
+
+Status: **implemented; automated verified; human visual acceptance pending**.
+
+## M3 — Matching and engine reliability
+
+Implemented: aspect-preserving feature preprocessing, reduced neutral-background dominance, versioned caches, bounded image size, color/spatial/gradient scoring, distinctive-term ranking, soft EXIF/order-date compatibility, evidence/separation abstention, capture-time visual grouping, indexed references, per-photo failures, bounded Ollama/Tesseract paths and ONNX tensor validation. CPU, DirectML selection and external weights are reported distinctly. SigLIP preprocessing is explicitly unsupported.
+
+Verification: deterministic score/date/group/cache/failure tests pass. Synthetic benchmark result and environment are above. It covers only 8 generated patterns; there is no independent real-photo dataset, external-engine latency, DirectML result or measured real-photo accuracy. Ollama, Tesseract and ONNX inference need local models/hardware.
+
+Status: **heuristic CPU path implemented and automated verified; real-photo and external-engine acceptance pending**.
+
+## M4 — Photo library and Google Photos
+
+Implemented: account-scoped media mappings and resumable import checkpointing; DPAPI-protected OAuth client/token material; PKCE/state validation; refresh-once after 401; bounded API/media reads and host/redirect checks; hash deduplication; atomic storage of originals and edits; idempotent mappings and transactional assignment operations. Legacy user files are retained.
+
+Verification: isolated credential, duplicate/mapping, storage and bounded-download tests pass. No live Google account, pagination/expiry scenario against the service, account switch or interrupted Picker session was exercised.
+
+Status: **implemented; synthetic/local behavior automated verified; live Google acceptance pending**.
+
+## M5 — Amazon import and product management
+
+Implemented: bounded sanitized HTML parsing and configurable selectors; import validation and duplicate/ambiguous ASIN/order reconciliation; preservation of notes, drafts and more advanced review states; validated metadata and Amazon image-host limits; transactional save before updating in-memory records; user-triggered listing retrieval and CSV/JSON/clipboard paths remain user controlled.
+
+Verification: sanitized parser, synthetic merge, image allowlist/size/redirect and data-preservation tests pass. Authenticated Amazon pages, current selectors and queue behavior need an authorized manual run.
+
+Status: **implemented; synthetic/local behavior automated verified; live Amazon acceptance pending**.
 
 ## M6 — Storage, backup, recovery and security
-- Audit schema and migration transactions, backup SQLite consistency, ZIP integrity and traversal protection, rollback and recovery, cache invalidation on restore. Include all required data (summaries, thumbnails or recoverable references, preferences, parser settings) and document exclusions (tokens/credentials by default). Avoid legacy duplicate storage; do not delete legacy data automatically.
-- Test backup/restore round-trip with photos, assignments, edits, summaries, settings and failure injection. Confirm safe upgrade from older supported schema. Review dependency audit, URL allowlists, OAuth handling, logs, temp files, AI privacy and untrusted input. Add actionable diagnostics without secrets.
+
+Implemented: transactional/idempotent schema setup with pre-migration snapshots; SQLite-backed photo/reference data and assignments; verified ZIP snapshot; restore path whitelist, traversal/size/database integrity checks, staging and rollback; OAuth material excluded from backups; disposable cache is excluded/rebuilt; legacy files are not deleted automatically.
+
+Verification: isolated round-trip with BLOBs, edits, assignments, summary, settings and thumbnails; traversal rejection and injected rollback; migration snapshot checks. Current vulnerability report and final audit evidence are recorded below. No user database was opened.
+
+Status: **implemented; automated verified; final dependency audit pending below**.
 
 ## M7 — Release engineering and final acceptance
-- Update README and SMART-MATCHING.md to current behavior; include first-run setup, Google OAuth, AI model selection, OCR/ONNX, troubleshooting, backups and migration. Add release notes and known limitations.
-- Verify Windows self-contained publish, startup smoke test, installer build and clean install/upgrade/uninstall (retain user data by default). Check WebView2 prerequisite, icon and version metadata. Verify update check for private repo limitations; offer safe manual update path, no credential storage or silent install. Signing requires authorized certificate; unsigned artifacts clearly labeled.
-- Run full automated regression and security audit, benchmark, CI build and artifact checks. Record manual Windows/Google/Amazon/GPU acceptance checklist and blockers. Bump version coherently, commit each milestone and final release readiness report. Do not call app production-ready until required runtime checks pass.
+
+Implemented: version 0.4.0, updated README and smart-matching guide, release notes, versioned Inno Setup metadata/icon, optional signing, installer SHA-256, and CI packaging for the app and installer. The app artifact is unsigned unless an authorized certificate is explicitly supplied. WebView2 Evergreen Runtime remains a prerequisite for the Amazon browser workspace.
+
+Verification: final Windows restore/test/audit/publish/installer/Actions results, exact commits and artifact hashes are recorded below after the release workflow finishes. No public release or deployment is authorized or performed.
+
+Status: **implementation complete; verification pending final workflow**.
+
+## Final verification record
+
+Pending final commit and Windows Actions run.
+
+## Manual acceptance still required
+
+1. On a disposable Windows profile, install, upgrade and uninstall the unsigned installer; confirm `%LOCALAPPDATA%\VineReviewStudio` remains intact and WebView2 is available.
+2. With a test Google account and disposable photos, configure OAuth, import duplicate media, pause/resume and switch accounts; confirm scoped mappings and preserved originals.
+3. With authorized Amazon access, validate current selectors, preview edits, ambiguous reconciliation, retrieval retry and image refresh.
+4. On compatible hardware, configure a trusted Ollama vision model, Tesseract with language data and a documented compatible ONNX model; verify local-only behavior and separately exercise DirectML.
+5. With an approved, independently labeled photo set, report top-1/top-5, recommendation coverage, latency, engine/model versions and hardware. The synthetic fixture above is not a substitute.

@@ -1,17 +1,144 @@
 using System.IO;
 using System.IO.Compression;
 using Microsoft.Data.Sqlite;
+
 namespace VineReviewStudio;
-public static class LibraryRecovery {
- public static void Restore(string root,string archive){
- var parent=Path.GetDirectoryName(root)!;var stage=Path.Combine(parent,"VineRestore-"+Guid.NewGuid().ToString("N"));var recovery=Path.Combine(parent,"VineRecovery-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);Directory.CreateDirectory(recovery);
- var moved=new List<string>();var installed=new List<string>();
- try{using(var zip=ZipFile.OpenRead(archive)){long total=0;foreach(var entry in zip.Entries){var name=entry.FullName.Replace('\\','/');var parts=name.Split('/',StringSplitOptions.RemoveEmptyEntries);if(parts.Length==0||parts.Any(p=>p==".."||p=="."||p.Contains(':'))||name.StartsWith('/'))throw new InvalidDataException("Unsafe archive path.");if(parts.Length==1&&parts[0] is not ("vine.db" or "preferences.json" or "amazon-import-history.jsonl" or "photo-library")&&!Guid.TryParse(parts[0],out _))throw new InvalidDataException("Unexpected backup entry.");if(parts.Length>1&&parts[0]!="photo-library"&&!Guid.TryParse(parts[0],out _))throw new InvalidDataException("Unexpected backup folder.");total=checked(total+entry.Length);if(total>20L*1024*1024*1024)throw new InvalidDataException("Backup exceeds 20 GB.");var dest=Path.Combine(stage,Path.Combine(parts));if(name.EndsWith('/')){Directory.CreateDirectory(dest);continue;}Directory.CreateDirectory(Path.GetDirectoryName(dest)!);entry.ExtractToFile(dest);}}
- if(!File.Exists(Path.Combine(stage,"vine.db")))throw new InvalidDataException("Backup database missing.");using(var c=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(stage,"vine.db"),Mode=SqliteOpenMode.ReadOnly,Pooling=false}.ToString())){c.Open();using var cmd=c.CreateCommand();cmd.CommandText="PRAGMA integrity_check";if((string?)cmd.ExecuteScalar()!="ok")throw new InvalidDataException("Database integrity check failed.");cmd.CommandText="SELECT count(*) FROM orders";cmd.ExecuteScalar();}
- SqliteConnection.ClearAllPools();
- foreach(var path in Directory.GetFileSystemEntries(root)){var name=Path.GetFileName(path);if(!Guid.TryParse(name,out _)&&name is not ("vine.db" or "vine.db-wal" or "vine.db-shm" or "preferences.json" or "amazon-import-history.jsonl" or "orders.json" or "photo-library"))continue;Move(path,Path.Combine(recovery,name));moved.Add(name);}
- foreach(var path in Directory.GetFileSystemEntries(stage)){var name=Path.GetFileName(path);Move(path,Path.Combine(root,name));installed.Add(name);}
- }catch{foreach(var name in installed.AsEnumerable().Reverse())Move(Path.Combine(root,name),Path.Combine(stage,name));foreach(var name in moved.AsEnumerable().Reverse())Move(Path.Combine(recovery,name),Path.Combine(root,name));throw;}finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
- }
- static void Move(string from,string to){if(Directory.Exists(from))Directory.Move(from,to);else File.Move(from,to);}
+
+public static class LibraryRecovery
+{
+    const long MaxArchiveBytes = 20L * 1024 * 1024 * 1024;
+    static readonly HashSet<string> DataDirectories = new(StringComparer.OrdinalIgnoreCase) { "photo-library", "thumbnails" };
+    static readonly HashSet<string> EphemeralDirectories = new(StringComparer.OrdinalIgnoreCase) { "photo-cache" };
+    static readonly HashSet<string> DataFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "vine.db", "preferences.json", "amazon-parser.json", "amazon-import-history.jsonl", "orders.json"
+    };
+
+    public static void Restore(string root, string archive) => RestoreCore(root, archive, null);
+
+    internal static void RestoreCore(string root, string archive, Action<string>? checkpoint)
+    {
+        var fullRoot = Path.GetFullPath(root);
+        var parent = Path.GetDirectoryName(fullRoot) ?? throw new InvalidOperationException("Library root has no parent directory.");
+        var stage = Path.Combine(parent, "VineRestore-" + Guid.NewGuid().ToString("N"));
+        var recovery = Path.Combine(parent, "VineRecovery-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(fullRoot);
+        Directory.CreateDirectory(stage);
+        Directory.CreateDirectory(recovery);
+        var moved = new List<string>();
+        var installed = new List<string>();
+
+        try
+        {
+            using (var zip = ZipFile.OpenRead(archive))
+            {
+                long total = 0;
+                foreach (var entry in zip.Entries)
+                {
+                    var name = entry.FullName.Replace('\\', '/');
+                    var isDirectory = name.EndsWith("/", StringComparison.Ordinal);
+                    var parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    ValidateEntry(parts, isDirectory);
+                    total = checked(total + entry.Length);
+                    if (total > MaxArchiveBytes) throw new InvalidDataException("Backup exceeds 20 GB.");
+                    var destination = Path.Combine(stage, Path.Combine(parts));
+                    if (isDirectory) { Directory.CreateDirectory(destination); continue; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    entry.ExtractToFile(destination);
+                }
+            }
+
+            var database = Path.Combine(stage, "vine.db");
+            if (!File.Exists(database)) throw new InvalidDataException("Backup database missing.");
+            VerifyDatabase(database);
+            SqliteConnection.ClearAllPools();
+
+            foreach (var path in Directory.GetFileSystemEntries(fullRoot))
+            {
+                var name = Path.GetFileName(path);
+                if (!IsManagedRootEntry(name, Directory.Exists(path))) continue;
+                Move(path, Path.Combine(recovery, name));
+                moved.Add(name);
+            }
+
+            foreach (var path in Directory.GetFileSystemEntries(stage))
+            {
+                var name = Path.GetFileName(path);
+                Move(path, Path.Combine(fullRoot, name));
+                installed.Add(name);
+                checkpoint?.Invoke("installed:" + name);
+            }
+        }
+        catch
+        {
+            foreach (var name in installed.AsEnumerable().Reverse())
+                Move(Path.Combine(fullRoot, name), Path.Combine(stage, name));
+            foreach (var name in moved.AsEnumerable().Reverse())
+                Move(Path.Combine(recovery, name), Path.Combine(fullRoot, name));
+            throw;
+        }
+        finally
+        {
+            if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
+            if (Directory.Exists(recovery) && !Directory.EnumerateFileSystemEntries(recovery).Any()) Directory.Delete(recovery);
+        }
+    }
+
+    static void ValidateEntry(string[] parts, bool isDirectory)
+    {
+        if (parts.Length == 0 || parts.Any(IsUnsafePart)) throw new InvalidDataException("Unsafe archive path.");
+        var first = parts[0];
+        if (parts.Length == 1)
+        {
+            if (DataDirectories.Contains(first) || Guid.TryParse(first, out _))
+            {
+                if (!isDirectory) throw new InvalidDataException("Backup folder entry is not a directory.");
+                return;
+            }
+            if (isDirectory || !DataFiles.Contains(first)) throw new InvalidDataException("Unexpected backup entry.");
+            return;
+        }
+
+        if (!DataDirectories.Contains(first) && !Guid.TryParse(first, out _))
+            throw new InvalidDataException("Unexpected backup folder.");
+    }
+
+    static bool IsUnsafePart(string part)
+    {
+        if (part is ".." or "." || part.Contains(':') || part.EndsWith('.') || part.EndsWith(' ') ||
+            part.Any(character => character < 32 || "<>\"|?*".Contains(character))) return true;
+        var baseName = part.Split('.')[0];
+        return baseName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+               baseName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+               baseName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+               baseName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+               System.Text.RegularExpressions.Regex.IsMatch(baseName, "^(COM|LPT)[1-9]$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    }
+
+    static bool IsManagedRootEntry(string name, bool isDirectory) =>
+        DataFiles.Contains(name) || DataDirectories.Contains(name) || EphemeralDirectories.Contains(name) ||
+        name is "vine.db-wal" or "vine.db-shm" || name.StartsWith("google-import-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".bin", StringComparison.OrdinalIgnoreCase) ||
+        isDirectory && Guid.TryParse(name, out _);
+
+    static void VerifyDatabase(string database)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = database,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check";
+        if ((string?)command.ExecuteScalar() != "ok") throw new InvalidDataException("Database integrity check failed.");
+        command.CommandText = "SELECT count(*) FROM orders";
+        _ = command.ExecuteScalar();
+    }
+
+    static void Move(string source, string destination)
+    {
+        if (Directory.Exists(source)) Directory.Move(source, destination);
+        else File.Move(source, destination);
+    }
 }
