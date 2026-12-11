@@ -30,7 +30,7 @@ public sealed class OrderStore
     {
         var databaseExisted = File.Exists(Path.Combine(root, "vine.db"));
         using var connection = Open();
-        var requiredColumns = new[] { "id", "title", "asin", "details", "notes", "rating", "draft", "status", "order_date", "etv", "amazon_order_id", "image_url", "summary", "summary_input_hash" };
+        var requiredColumns = new[] { "id", "title", "asin", "details", "notes", "rating", "draft", "status", "order_date", "etv", "amazon_order_id", "image_url", "summary", "summary_input_hash", "review_starter" };
         var migrationNeeded = !DatabaseSafety.TableExists(connection, "orders") ||
             !DatabaseSafety.TableExists(connection, "metadata") ||
             !DatabaseSafety.TableExists(connection, "order_reference_images") ||
@@ -45,7 +45,7 @@ public sealed class OrderStore
                 notes TEXT NOT NULL,rating TEXT NOT NULL,draft TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'Awaiting review',order_date TEXT NOT NULL DEFAULT '',
                 etv TEXT NOT NULL DEFAULT '',amazon_order_id TEXT NOT NULL DEFAULT '',image_url TEXT NOT NULL DEFAULT '',
-                summary TEXT NOT NULL DEFAULT '',summary_input_hash TEXT NOT NULL DEFAULT '');
+                summary TEXT NOT NULL DEFAULT '',summary_input_hash TEXT NOT NULL DEFAULT '',review_starter TEXT NOT NULL DEFAULT '');
             CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS order_reference_images(
                 order_id TEXT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
@@ -60,6 +60,7 @@ public sealed class OrderStore
         EnsureColumn(connection, transaction, "image_url", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, transaction, "summary", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, transaction, "summary_input_hash", "TEXT NOT NULL DEFAULT ''");
+        EnsureColumn(connection, transaction, "review_starter", "TEXT NOT NULL DEFAULT ''");
 
         command.CommandText = "SELECT COUNT(*) FROM metadata WHERE key='legacy_import_v1'";
         if (Convert.ToInt64(command.ExecuteScalar()) == 0)
@@ -78,7 +79,7 @@ public sealed class OrderStore
         transaction.Commit();
         command.Transaction = null;
         command.CommandText = """
-            SELECT id,title,asin,details,notes,rating,draft,status,order_date,etv,amazon_order_id,image_url,summary,summary_input_hash
+            SELECT id,title,asin,details,notes,rating,draft,status,order_date,etv,amazon_order_id,image_url,summary,summary_input_hash,review_starter
             FROM orders ORDER BY rowid
             """;
         using var reader = command.ExecuteReader();
@@ -91,7 +92,7 @@ public sealed class OrderStore
                 Details = reader.GetString(3), Notes = reader.GetString(4), Rating = reader.GetString(5),
                 Draft = reader.GetString(6), ReviewStatus = reader.GetString(7), OrderDate = reader.GetString(8),
                 Etv = reader.GetString(9), AmazonOrderId = reader.GetString(10), ImageUrl = reader.GetString(11),
-                Summary = reader.GetString(12), SummaryInputHash = reader.GetString(13)
+                Summary = reader.GetString(12), SummaryInputHash = reader.GetString(13), ReviewStarter = reader.GetString(14)
             });
         }
         return orders;
@@ -195,14 +196,14 @@ public sealed class OrderStore
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO orders(id,title,asin,details,notes,rating,draft,status,order_date,etv,amazon_order_id,image_url,summary,summary_input_hash)
-            VALUES($id,$title,$asin,$details,$notes,$rating,$draft,$status,$date,$etv,$amazonid,$imageurl,$summary,$summaryhash)
+            INSERT INTO orders(id,title,asin,details,notes,rating,draft,status,order_date,etv,amazon_order_id,image_url,summary,summary_input_hash,review_starter)
+            VALUES($id,$title,$asin,$details,$notes,$rating,$draft,$status,$date,$etv,$amazonid,$imageurl,$summary,$summaryhash,$starter)
             ON CONFLICT(id)
             """ + (migration ? "DO NOTHING" : """
                 DO UPDATE SET title=excluded.title,asin=excluded.asin,details=excluded.details,notes=excluded.notes,
                     rating=excluded.rating,draft=excluded.draft,status=excluded.status,order_date=excluded.order_date,
                     etv=excluded.etv,amazon_order_id=excluded.amazon_order_id,image_url=excluded.image_url,
-                    summary=excluded.summary,summary_input_hash=excluded.summary_input_hash
+                    summary=excluded.summary,summary_input_hash=excluded.summary_input_hash,review_starter=excluded.review_starter
                 """);
         command.Parameters.AddWithValue("$id", order.Id.ToString());
         command.Parameters.AddWithValue("$title", order.Title);
@@ -218,6 +219,7 @@ public sealed class OrderStore
         command.Parameters.AddWithValue("$imageurl", order.ImageUrl);
         command.Parameters.AddWithValue("$summary", order.Summary);
         command.Parameters.AddWithValue("$summaryhash", order.SummaryInputHash);
+        command.Parameters.AddWithValue("$starter", order.ReviewStarter);
         command.ExecuteNonQuery();
     }
 }
