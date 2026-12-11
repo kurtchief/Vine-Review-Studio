@@ -18,8 +18,8 @@ This release completes the current M0–M7 implementation and adds regression co
 
 - Windows synthetic/local regression suite: 42 passed, 0 failed on .NET SDK 10.0.404 / runtime 10.0.16.
 - Synthetic 8-image photo-pattern fixture: top-1 8/8, top-5 8/8, coverage 3/8, 66.0 ms total and 8.25 ms/photo on the recorded Windows x64 machine. This does not represent real-photo accuracy.
-- Final M7 Windows Actions run [48673007815](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815) passed all 42 regression tests, restore, vulnerability audit, self-contained publish, installer compile, install/reinstall/uninstall smoke test and both artifact uploads. The audit found no vulnerable packages.
-- App artifact `16469056948` digest: `sha256:638355d4b42491bda6c21561f788b56d477ffc35da3c60e2e7ec255fe4ec79c2`. Installer artifact `16468156840` digest: `sha256:b6760c3d9de4adb9ffa24ebb5fc0121cdbc6e1de80a354f6a68b5fbe5db4478e`. The installer executable checksum in its `.sha256` file is `ae89f31ff3d06b7655e3fe0e2ed5e1cfc80c0595aeb93ef1be37a4fadd83b8b0`.
+- Final merged-main M7 Windows Actions run [48676701411](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48676701411) passed all 42 regression tests, restore, vulnerability audit, self-contained publish, installer compile, install/reinstall/uninstall smoke test and both artifact uploads. The audit found no vulnerable packages.
+- App artifact `16469831244` digest: `sha256:f5cb510c4cfc447b01adb861b76669ee4da71c701f04e0dde67c997ff4220ec4`. Installer artifact `16467959682` digest: `sha256:5e12de49da801bcfdd50678e29f45508a506f1c7c1eb8f173f13bd654227a3ab`. The installer executable checksum in its `.sha256` file is `b9ce9e30f2a7989b80a9ffd3cb3ba85e03c363b28c9c626d5d4453559e868e32`.
 
 ### Limitations
 

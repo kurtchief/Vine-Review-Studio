@@ -28,7 +28,7 @@ Select a trusted standalone image encoder that accepts one float NCHW RGB tensor
 
 On 2026-12-10 the Windows x64 synthetic held-out fixture ran on .NET 10.0.16, Windows NT 10.0.26200.0, 14 logical processors. It contained 8 generated product-pattern images: top-1 was 8/8, top-5 was 8/8, recommendation coverage was 3/8, elapsed time was 66.0 ms total (8.25 ms/photo). Engine: CPU color/spatial/gradient v4. The coverage figure means the heuristic abstained on 5 of 8 images. This small, generated fixture tests deterministic scoring and abstention only. It is not representative of household products, variants, lighting, backgrounds, camera angles, OCR, external engines or user-photo accuracy. No real-photo benchmark, GPU measurement or comparative baseline is available.
 
-The 42-test Windows regression suite passed in the final M7 Actions run [48673007815](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48673007815). That verifies automated regression behavior; it does not add real-photo accuracy evidence.
+The 42-test Windows regression suite passed in the merged-main M7 Actions run [48676701411](https://github.com/kurtchief/Vine-Review-Studio/actions/runs/48676701411). That verifies automated regression behavior; it does not add real-photo accuracy evidence.
 
 Use **Benchmark assigned photos** for a read-only report over locally assigned photos. It excludes the identical photo from its own references but may compare against similar photos of the same product; the resulting report is not an independent accuracy estimate. Keep product groups and any exported report local. Confirm suggestions manually.
 
