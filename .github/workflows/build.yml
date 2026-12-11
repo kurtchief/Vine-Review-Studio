@@ -26,55 +26,14 @@ jobs:
         shell: pwsh
         run: |
           $version = (dotnet msbuild VineReviewStudio.csproj -getProperty:Version).Trim()
-          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+
-      - name: Smoke-test installer install, reinstall and uninstall
-        shell: pwsh
-        run: |
-          $setup = (Resolve-Path "dist/VineReviewStudio-Setup-$env:APP_VERSION.exe").Path
-          $installDir = Join-Path $env:RUNNER_TEMP 'Vine Review Studio Installer Smoke'
-          $dataDir = Join-Path $env:LOCALAPPDATA 'VineReviewStudio'
-          $createdDataDir = -not (Test-Path -LiteralPath $dataDir)
-          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
-          $marker = Join-Path $dataDir ('.installer-smoke-' + $env:GITHUB_RUN_ID)
-          Set-Content -LiteralPath $marker -Value 'preserve test data' -NoNewline
-          try {
-            foreach ($attempt in 1..2) {
-              $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$installDir`"")
-              $process = Start-Process -FilePath $setup -ArgumentList $arguments -Wait -PassThru
-              if ($process.ExitCode -ne 0) { throw "Setup failed with exit code $($process.ExitCode)." }
-              if (-not (Test-Path -LiteralPath (Join-Path $installDir 'VineReviewStudio.exe'))) { throw 'Installed app executable was not found.' }
-            }
-            $uninstaller = Join-Path $installDir 'unins000.exe'
-            $process = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -Wait -PassThru
-            if ($process.ExitCode -ne 0) { throw "Uninstall failed with exit code $($process.ExitCode)." }
-            if (Test-Path -LiteralPath $installDir) { throw 'Installer files remained after uninstall.' }
-            if (-not (Test-Path -LiteralPath $marker)) { throw 'Uninstall removed data outside the application install folder.' }
-          }
-          finally {
-            if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
-            if ($createdDataDir -and (Test-Path -LiteralPath $dataDir) -and -not (Get-ChildItem -LiteralPath $dataDir -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $dataDir -Force }
-            if (Test-Path -LiteralPath $installDir) { Remove-Item -LiteralPath $installDir -Recurse -Force }
-          }
-      - uses: actions/upload-artifact@v6
-        with:
-          name: VineReviewStudio-win-x64
-          path: publish
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
-        with:
-          name: VineReviewStudio-installer-win-x64
-          path: |
-            dist/VineReviewStudio-Setup-${{ env.APP_VERSION }}.exe
-            dist/VineReviewStudio-Setup-${{ env.APP_VERSION }}.exe.sha256
-          if-no-files-found: error
-) { throw "Invalid application version: $version" }
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid application version: $version" }
           "APP_VERSION=$version" >> $env:GITHUB_ENV
       - name: Build unsigned installer
         run: .\scripts\Build-Installer.ps1 -Version $env:APP_VERSION -SkipPublish
       - name: Smoke-test installer install, reinstall and uninstall
         shell: pwsh
         run: |
-          $setup = (Resolve-Path 'dist/VineReviewStudio-Setup-${{ env.APP_VERSION }}.exe').Path
+          $setup = (Resolve-Path "dist/VineReviewStudio-Setup-$env:APP_VERSION.exe").Path
           $installDir = Join-Path $env:RUNNER_TEMP 'Vine Review Studio Installer Smoke'
           $dataDir = Join-Path $env:LOCALAPPDATA 'VineReviewStudio'
           $createdDataDir = -not (Test-Path -LiteralPath $dataDir)
