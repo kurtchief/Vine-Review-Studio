@@ -196,6 +196,43 @@ public sealed class PhotoLibrary
         return photos;
     }
 
+    // Export a fresh snapshot directly from SQLite, never from the shared preview cache.
+    public string ExportReviewPhotos(Order order, IEnumerable<string>? selectedHashes = null)
+    {
+        var selected = selectedHashes?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var label = new string((order.Asin + " - " + order.Title).Select(c => Path.GetInvalidFileNameChars().Contains(c) || char.IsControl(c) ? '_' : c).Take(65).ToArray()).Trim(' ', '.');
+        var parent = Path.Combine(root, "review-exports", order.Id.ToString("N"));
+        var folder = Path.Combine(parent, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..8] + " - " + label);
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT p.hash, COALESCE((SELECT e.jpeg FROM library_photo_edits e
+                WHERE e.hash=p.hash AND e.order_id=a.order_id ORDER BY e.rowid DESC LIMIT 1), b.enhanced)
+            FROM library_photo_assignments a JOIN library_photos p ON p.hash=a.hash
+            JOIN library_photo_bytes b ON b.hash=p.hash
+            WHERE a.order_id=$order ORDER BY p.imported,p.hash
+            """;
+        command.Parameters.AddWithValue("$order", order.Id.ToString());
+        using var reader = command.ExecuteReader();
+        int count = 0;
+        try
+        {
+            while (reader.Read())
+            {
+                if (selected != null && !selected.Contains(reader.GetString(0))) continue;
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(Path.Combine(folder, $"Review-{++count:D3}.jpg"), (byte[])reader[1]);
+            }
+            if (count == 0) throw new InvalidOperationException("No assigned photos to export. Select or assign photos first.");
+            return folder;
+        }
+        catch
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            throw;
+        }
+    }
+
     public void SaveEdit(string hash, Order order, string id, byte[] jpeg)
     {
         using var connection = Open();
